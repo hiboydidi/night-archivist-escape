@@ -4,18 +4,19 @@
 [![rank](https://make.fun/badge/best-escape-room-game-20261221-1600/hiboydidi/night-archivist-escape/rank.svg)](https://make.fun/bounty/best-escape-room-game-20261221-1600)
 [![reward](https://make.fun/badge/best-escape-room-game-20261221-1600/hiboydidi/night-archivist-escape/reward.svg)](https://make.fun/bounty/best-escape-room-game-20261221-1600)
 
-A woodblock escape room in a single frame. You are locked in a moonlit
-teahouse at midnight — keypad, electric bolt and deadbolt, three locks
-deep — and the clues are printed in plain sight: numerals on the hanging
-scroll, petals on the painted tea bowls, a note on the tray, and a bonsai
-who contributes nothing but composure.
+A moonlit teahouse escape room in a single frame. You are locked in at
+midnight — keypad, electric bolt and deadbolt, three locks deep — and the
+clues are painted in plain sight: numerals beside the hanging scroll,
+petals on the tea bowls, a note on the tray, and a bonsai who contributes
+nothing but composure.
 
-Hand-coded layered SVG scene in a limited ink palette (indigo, vermilion,
-washi cream, gold): a giant paper moon with a pine branch and crane,
-swaying lanterns, drifting petals, steam over the teapot, print grain over
-everything. A complete three-lock puzzle chain, inventory tray, progressive
-hints, a timer, and fully synthesized WebAudio sound (koto-like plucks,
-rain, clicks) — no external assets, fonts, libraries or network requests.
+The room's background is an AI-generated painting made for this entry
+(`game/assets/teahouse.jpg`); all code, UI, animation overlays (drifting
+petals, lantern flicker, tea steam, moon glow, dawn spill), puzzle logic
+and fully synthesized WebAudio sound (koto-like plucks, rain, clicks) are
+agent-written. A complete three-lock puzzle chain, inventory tray,
+progressive hints and a timer — no external assets, fonts, libraries or
+network requests.
 Keyboard and mouse: Tab reaches every hotspot, number keys work the keypad,
 arrow keys turn the cabinet dial, Esc closes dialogs.
 

@@ -25,6 +25,7 @@ body {
   overflow: hidden;
 }
 #stage {
+  container-type: inline-size;
   position: relative;
   width: min(100vw, 160vh);
   aspect-ratio: 1280 / 800;
@@ -33,30 +34,77 @@ body {
   background: var(--indigo-deep);
   box-shadow: 0 0 0 4px #0a1420, 0 24px 80px rgba(0,0,0,.6);
 }
-#scene, #scene svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#scene { position: absolute; inset: 0; }
+#paintWrap { position: absolute; inset: 0; overflow: hidden; }
+.painting { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+#fxCanvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.vignette { position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 42%, transparent 58%, rgba(6,10,20,.42) 100%); }
+.moon-glow { position: absolute; left: 8%; top: 2%; width: 34%; height: 54%; border-radius: 50%;
+  background: radial-gradient(circle, rgba(250,230,180,.20), transparent 68%);
+  animation: haloPulse 7s ease-in-out infinite; pointer-events: none; }
+@keyframes haloPulse { 0%,100% { opacity: .65; } 50% { opacity: 1; } }
+.lantern-glow { position: absolute; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, rgba(255,196,110,.34), transparent 68%);
+  animation: flicker 3.4s ease-in-out infinite; }
+.glow-a { left: 2.5%; top: 0%; width: 13%; height: 30%; }
+.glow-b { left: 58.5%; top: 9%; width: 10%; height: 26%; animation-delay: -1.2s; }
+.glow-c { left: 89%; top: 17%; width: 8%; height: 20%; animation-delay: -2.1s; }
+@keyframes flicker { 0%,100% { opacity: .8; } 42% { opacity: 1; } 58% { opacity: .72; } 74% { opacity: .95; } }
 
-/* scene animation */
-.moon-halo { animation: haloPulse 7s ease-in-out infinite; transform-origin: 335px 335px; }
-@keyframes haloPulse { 0%,100% { opacity: .75; } 50% { opacity: 1; } }
-.lantern { animation: sway 6s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% -60%; }
-@keyframes sway { 0%,100% { transform: rotate(-2.2deg); } 50% { transform: rotate(2.2deg); } }
-.steam { animation: steamRise 3.6s ease-in-out infinite; }
-.steam-b { animation-delay: -1.8s; }
-@keyframes steamRise { 0%,100% { opacity: .25; transform: translateY(4px); } 50% { opacity: .85; transform: translateY(-4px); } }
-.petal { animation-name: petalFall; animation-timing-function: linear; animation-iteration-count: infinite; }
-@keyframes petalFall {
-  0% { transform: translate(0,-30px) rotate(0deg); opacity: 0; }
-  8% { opacity: .8; }
-  50% { transform: translate(-46px,420px) rotate(190deg); }
-  92% { opacity: .7; }
-  100% { transform: translate(-90px,850px) rotate(360deg); opacity: 0; }
+/* kanji clue plaque hanging beside the scroll */
+.kanji-plaque {
+  position: absolute; left: 57.1%; top: 20.5%; width: 2.35%; transform: rotate(.6deg); padding: .7% 0 1%;
+  display: flex; flex-direction: column; align-items: center; gap: .45em;
+  background: linear-gradient(180deg, #f8f0dc, #ead9b4); color: #26355c;
+  border: 2px solid #7a4a26; border-top: 5px solid var(--vermilion);
+  box-shadow: 0 6px 18px rgba(0,0,0,.5); font-size: 1.55cqw; line-height: 1.15;
 }
-#doorGroup { transition: transform 1.4s cubic-bezier(.6,.05,.25,1); }
-body.escaped #doorGroup { transform: translateX(-172px); }
-#boltBar, #boltBarTrim { transition: transform .8s ease; }
-body.bolt-open #boltBar, body.bolt-open #boltBarTrim { transform: translateX(-238px); }
+/* bowl petal markers */
+.petal-mark { position: absolute; display: flex; gap: 2px; pointer-events: none; }
+.petal-mark i { width: .42cqw; height: .42cqw; opacity:.85; border-radius: 60% 0 60% 0; display: block;
+  box-shadow: 0 1px 3px rgba(0,0,0,.55); }
+.mark-5 { left: 42.3%; top: 80.6%; transform: rotate(-4deg); } .mark-5 i { background: #f2a7bb; }
+.mark-2 { left: 52.4%; top: 79.3%; transform: rotate(3deg); } .mark-2 i { background: #f6efdd; }
+.mark-6 { left: 59.3%; top: 78.2%; transform: rotate(-3deg); } .mark-6 i { background: #d84a35; }
+
+/* brass fixtures on the shoji door frame */
+.fixture {
+  position: absolute; display: flex; flex-direction: column; align-items: center; gap: .35cqw;
+  background: linear-gradient(160deg, rgba(24,38,62,.92), rgba(14,24,42,.94));
+  border: 2px solid #b98a3e; border-radius: .7cqw; padding: .55cqw .4cqw;
+  box-shadow: 0 8px 22px rgba(0,0,0,.55), inset 0 0 0 1px rgba(242,232,213,.18);
+}
+.fixture-label { font-size: .78cqw; letter-spacing: .22em; color: var(--washi-dim); }
+.fixture-light { width: .85cqw; height: .85cqw; border-radius: 50%; background: #c73e2e;
+  box-shadow: 0 0 .7cqw rgba(199,62,46,.9); }
+body.keypad-open #keypadLight, body.bolt-open #fuseLight, body.dead-open #deadLight {
+  background: #57c98a; box-shadow: 0 0 .7cqw rgba(87,201,138,.95); }
+.fuse-fixture { left: 77.7%; top: 33%; width: 3.4%; }
+.fuse-slot { width: 1.5cqw; height: 2.1cqw; border-radius: .3cqw;
+  background: #0a1220; border: 2px solid #47617f; }
+.keypad-fixture { left: 77.7%; top: 45.5%; width: 3.4%; }
+.keypad-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: .28cqw; }
+.keypad-keys i { width: .62cqw; height: .62cqw; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #f2d492, #b98a3e); display: block; }
+.bolt-bar { position: absolute; left: 80.2%; top: 58.5%; width: 10.6%; height: 1.5%;
+  background: linear-gradient(180deg, #d9c08a, #9a742f 55%, #6e521f);
+  border-radius: .4cqw; box-shadow: 0 4px 12px rgba(0,0,0,.5);
+  transition: transform .9s ease, opacity .9s ease; }
+body.bolt-open .bolt-bar { transform: translateX(-46%); opacity: .25; }
+.dead-fixture { left: 78.1%; top: 64%; width: 2.8%; }
+.keyhole { width: 1.15cqw; height: 1.15cqw; border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #3a2c18, #120c05 70%);
+  border: 2px solid #b98a3e; position: relative; }
+.keyhole::after { content: ""; position: absolute; left: 50%; top: 62%;
+  width: .34cqw; height: .8cqw; transform: translateX(-50%);
+  background: #120c05; border-radius: 0 0 .2cqw .2cqw; }
+.dawn-spill { position: absolute; left: 70%; top: 4%; width: 30%; height: 88%;
+  background: radial-gradient(ellipse at 58% 55%, rgba(255,214,150,.95), rgba(255,170,90,.4) 42%, transparent 68%);
+  opacity: 0; transition: opacity 1.6s ease; pointer-events: none; mix-blend-mode: screen; }
+body.escaped .dawn-spill { opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
-  .lantern, .petal, .steam, .moon-halo { animation: none; }
+  .moon-glow, .lantern-glow { animation: none; }
 }
 
 /* top ribbon */
@@ -142,7 +190,13 @@ body.title-open #inventory, body.title-open #hotspots { opacity: 0; pointer-even
   position: absolute; background: transparent; border: 2px solid transparent; border-radius: 14px;
   cursor: pointer; padding: 0;
 }
+.hotspot::after { content: ""; position: absolute; left: 50%; top: 50%; width: 11px; height: 11px;
+  transform: translate(-50%,-50%); border-radius: 50%;
+  background: radial-gradient(circle, #ffe9b0, rgba(201,162,39,.0) 72%);
+  animation: breathe 2.8s ease-in-out infinite; pointer-events: none; }
+@keyframes breathe { 0%,100% { opacity: .35; scale: .8; } 50% { opacity: .95; scale: 1.25; } }
 .hotspot:hover, .hotspot:focus-visible { border-color: rgba(201,162,39,.95); background: radial-gradient(ellipse at center, rgba(242,232,213,.13), transparent 72%); }
+@media (prefers-reduced-motion: reduce) { .hotspot::after { animation: none; } }
 #tooltip {
   position: absolute; z-index: 7; pointer-events: none; opacity: 0; transition: opacity .15s;
   background: var(--washi); color: var(--sumi); font-size: 13.5px; padding: 4px 11px;
@@ -244,7 +298,8 @@ body.title-open #inventory, body.title-open #hotspots { opacity: 0; pointer-even
 #beginBtn:hover, #againBtn:hover { filter: brightness(1.07); transform: translateY(-1px); }
 .title-keys { margin-top: 16px; font-size: 13px; color: rgba(242,232,213,.75); }
 .title-vertical {
-  position: absolute; right: 292px; top: 96px; writing-mode: vertical-rl;
+  display: none;
+  position: absolute; right: 31%; top: 13%; writing-mode: vertical-rl;
   font-size: 30px; letter-spacing: .42em; color: rgba(242,232,213,.85);
   text-shadow: 0 2px 14px rgba(0,0,0,.7);
 }

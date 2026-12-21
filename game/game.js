@@ -1,12 +1,12 @@
 // The Paper Moon Teahouse — game logic.
-// Puzzle chain, all clues printed in plain sight in the one room:
+// Puzzle chain, all clues painted in plain sight in the one room:
 //   tea tray (bamboo whisk + ceremony note) -> scroll numerals 7-3-9-2
 //     -> door keypad (lock 1)
 //   painted bowls carry 5, 2 and 6 petals -> tea cabinet dial 5-2-6
 //     -> brass key + fuse
 //   fuse -> fuse box -> electric bolt (lock 2)
 //   brass key -> deadbolt (lock 3) -> sliding door -> dawn garden.
-import { buildScene, paintCabinetDial } from './scene.js';
+import { buildScene, initSceneFx } from './scene.js';
 import { TeahouseAudio } from './audio.js';
 
 const KEYPAD_CODE = '7392';
@@ -20,17 +20,17 @@ const ITEMS = {
 };
 
 const HOTSPOTS = [
-  { id: 'moon', label: 'Paper moon window', x: 9.5, y: 15, w: 33.5, h: 54 },
-  { id: 'scroll', label: 'Hanging scroll', x: 46.8, y: 11, w: 10.2, h: 43.5 },
-  { id: 'noren', label: 'Noren curtain', x: 58.3, y: 6.8, w: 16, h: 15.5 },
-  { id: 'lantern', label: 'Paper lantern', x: 58.6, y: 19, w: 6.6, h: 17 },
-  { id: 'bonsai', label: 'Bonsai pine', x: 4.5, y: 50, w: 21, h: 39 },
-  { id: 'table', label: 'Tea table', x: 30.5, y: 64, w: 30.5, h: 26 },
-  { id: 'cabinet', label: 'Tea cabinet', x: 60.2, y: 52.5, w: 12.6, h: 33.5 },
-  { id: 'fusebox', label: 'Fuse box', x: 72.2, y: 36.8, w: 5.4, h: 13 },
-  { id: 'keypad', label: 'Door keypad', x: 72.2, y: 50.8, w: 5.4, h: 13 },
-  { id: 'door', label: 'Sliding door', x: 78.3, y: 15.5, w: 19.2, h: 75 },
-  { id: 'deadbolt', label: 'Deadbolt', x: 79.5, y: 63.5, w: 4.2, h: 8.5 },
+  { id: 'moon', label: 'Paper moon window', x: 6, y: 6, w: 34, h: 64 },
+  { id: 'scroll', label: 'Hanging scroll', x: 47.5, y: 16, w: 12.5, h: 46 },
+  { id: 'noren', label: 'Crane banner', x: 92, y: 12, w: 8, h: 52 },
+  { id: 'lantern', label: 'Paper lantern', x: 60.5, y: 12, w: 8, h: 22 },
+  { id: 'bonsai', label: 'Bonsai pine', x: 1.5, y: 43, w: 15.5, h: 45 },
+  { id: 'table', label: 'Tea table', x: 26, y: 68, w: 40, h: 24 },
+  { id: 'cabinet', label: 'Tea cabinet', x: 63.5, y: 41, w: 15.5, h: 38 },
+  { id: 'fusebox', label: 'Fuse box', x: 76.9, y: 32, w: 5, h: 11 },
+  { id: 'keypad', label: 'Door keypad', x: 76.9, y: 44.5, w: 5, h: 12 },
+  { id: 'door', label: 'Shoji sliding door', x: 80.5, y: 14, w: 10.5, h: 68 },
+  { id: 'deadbolt', label: 'Deadbolt', x: 77.3, y: 63, w: 4.4, h: 10 },
 ];
 
 const state = {
@@ -55,7 +55,10 @@ const $ = (sel) => document.querySelector(sel);
 const stage = $('#stage');
 
 $('#scene').innerHTML = buildScene();
-paintCabinetDial($('#scene'));
+initSceneFx({
+  reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+  shotMode: new URLSearchParams(location.search).has('shot'),
+});
 
 function fmtTime(ms) {
   const s = Math.floor(ms / 1000);
@@ -103,11 +106,9 @@ function has(id) { return state.items.includes(id); }
 function renderLocks() {
   const map = { keypad: '#lockKeypad', bolt: '#lockBolt', dead: '#lockDead' };
   for (const [k, sel] of Object.entries(map)) $(sel).classList.toggle('open', state.locks[k]);
-  const light = (id, open) => { const el = document.getElementById(id); if (el) el.setAttribute('fill', open ? '#3c7a5f' : '#c73e2e'); };
-  light('keypadLight', state.locks.keypad);
-  light('fuseLight', state.locks.bolt);
-  light('deadLight', state.locks.dead);
+  document.body.classList.toggle('keypad-open', state.locks.keypad);
   document.body.classList.toggle('bolt-open', state.locks.bolt);
+  document.body.classList.toggle('dead-open', state.locks.dead);
   const left = Object.values(state.locks).filter(v => !v).length;
   if (state.escaped) objective('Dawn. You are out.');
   else if (left === 0) objective('All three locks are open. Slide the door.');
@@ -153,7 +154,7 @@ function pressKey(key) {
       state.locks.keypad = true;
       audio.clunk(); audio.pluck(4);
       closeModals();
-      say('Door keypad', 'Seven, three, nine, two. Somewhere inside the door, a small printed <strong>click</strong>. Lock one is open.');
+      say('Door keypad', 'Seven, three, nine, two. Somewhere inside the door, a small <strong>click</strong>. Lock one is open.');
       renderLocks();
     } else {
       audio.buzz();
@@ -256,19 +257,19 @@ function examine(id) {
   audio.pluck(id.length);
   switch (id) {
     case 'moon':
-      say('Paper moon window', 'A moon the size of a doorway, printed on paper and lit from behind. A pine branch and one very composed crane. It does not open; it <em>glows</em>.');
+      say('Paper moon window', 'A moon the size of a doorway, painted on paper and lit from behind. Pine branches, three cranes, a pagoda on the far shore. It does not open; it <em>glows</em>.');
       break;
     case 'scroll':
       say('Hanging scroll', 'Four numerals in a tea master’s hand, top to bottom: <strong>七 · 三 · 九 · 二</strong> — seven, three, nine, two. House numbers, perhaps. Or a keypad code.');
       break;
     case 'noren':
-      say('Noren curtain', 'Indigo cloth, one white ring. Behind it: wall. The teahouse keeps its secrets in plainer places.');
+      say('Crane banner', 'Indigo cloth, one white crane mid-flight. Behind it: the garden, and a door that is not yours to use. The teahouse keeps its secrets in plainer places.');
       break;
     case 'lantern':
-      say('Paper lantern', 'Vermilion paper, warm light, the character for tea. It sways almost imperceptibly, like it is listening.');
+      say('Paper lantern', 'Warm paper, cherry blossom painted down one side. It sways almost imperceptibly, like it is listening.');
       break;
     case 'bonsai':
-      say('Bonsai pine', 'Eighty years old and entirely unbothered by your predicament. A paper crane is tucked in its branches, pointing — rudely — at the scroll.');
+      say('Bonsai pine', 'Eighty years old and entirely unbothered by your predicament. Fallen petals have settled in its branches, pointing — rudely — at the scroll.');
       break;
     case 'table':
       if (!state.trayTaken) {
