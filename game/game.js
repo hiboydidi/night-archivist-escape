@@ -7,7 +7,7 @@
 //   crank winds the orrery -> irrigation pipes wake -> bolt (lock 2)
 //   brass key -> deadbolt (lock 3) -> gate opens onto the dawn garden.
 
-import { buildScene } from './scene.js';
+import { buildScene, initFx } from './scene.js';
 import { ConservatoryAudio } from './audio.js';
 
 const $ = (id) => document.getElementById(id);
@@ -76,14 +76,12 @@ function refreshLocks() {
   $('lockKeypad').classList.toggle('open', state.keypadOpen);
   $('lockBolt').classList.toggle('open', state.boltOpen);
   $('lockDead').classList.toggle('open', state.deadOpen);
-  const svg = $('sceneSvg');
-  if (svg) {
-    svg.classList.toggle('keypad-open', state.keypadOpen);
-    svg.classList.toggle('bolt-open', state.boltOpen);
-    svg.classList.toggle('dead-open', state.deadOpen);
-    svg.classList.toggle('cabinet-open', state.cabinetOpen);
-    svg.classList.toggle('wound', state.wound);
-  }
+  const stage = $('stage');
+  stage.classList.toggle('keypad-open', state.keypadOpen);
+  stage.classList.toggle('bolt-open', state.boltOpen);
+  stage.classList.toggle('dead-open', state.deadOpen);
+  stage.classList.toggle('cabinet-open', state.cabinetOpen);
+  stage.classList.toggle('wound', state.wound);
   objective();
 }
 
@@ -241,8 +239,7 @@ function fmt(sec) {
 function escape() {
   state.escaped = true;
   stopTimer();
-  const svg = $('sceneSvg');
-  svg.classList.add('escaped', 'dawn');
+  $('stage').classList.add('escaped', 'dawn');
   audio.dawn();
   objective();
   $('endingStats').innerHTML =
@@ -279,13 +276,6 @@ sceneEl.addEventListener('click', (e) => {
   const g = e.target.closest('[data-hotspot]');
   if (g && state.started && !state.escaped) HOTSPOTS[g.dataset.hotspot]?.();
 });
-sceneEl.addEventListener('keydown', (e) => {
-  const g = e.target.closest?.('[data-hotspot]');
-  if (g && (e.key === 'Enter' || e.key === ' ') && state.started && !state.escaped) {
-    e.preventDefault();
-    HOTSPOTS[g.dataset.hotspot]?.();
-  }
-});
 sceneEl.addEventListener('mousemove', (e) => {
   const g = e.target.closest('[data-hotspot]');
   const tip = $('tooltip');
@@ -299,16 +289,15 @@ sceneEl.addEventListener('mousemove', (e) => {
 });
 sceneEl.addEventListener('mouseleave', () => $('tooltip').classList.remove('show'));
 
-/* parallax: depth layers drift a few px against the mouse */
+/* parallax: the painting drifts a few px against the mouse */
 $('stage').addEventListener('mousemove', (e) => {
   if (document.body.classList.contains('shot-mode')) return;
   const r = $('stage').getBoundingClientRect();
   const mx = (e.clientX - r.left) / r.width - 0.5;
   const my = (e.clientY - r.top) / r.height - 0.5;
-  document.querySelectorAll('#sceneSvg .layer').forEach((layer) => {
-    const d = Number(layer.dataset.depth || 0);
-    layer.style.transform = `translate(${(-mx * d * 1.15).toFixed(1)}px, ${(-my * d * 0.7).toFixed(1)}px)`;
-  });
+  const bg = $('backdrop');
+  if (bg) bg.style.transform =
+    `scale(1.035) translate(${(-mx * 14).toFixed(1)}px, ${(-my * 9).toFixed(1)}px)`;
 });
 
 /* ---------------- keypad modal ---------------- */
@@ -516,6 +505,8 @@ $('soundBtn').addEventListener('click', () => {
 function reset(toTitle = false) {
   state = freshState();
   sceneEl.innerHTML = buildScene();
+  initFx();
+  $('stage').classList.remove('escaped', 'dawn');
   closeModals();
   $('endingOverlay').hidden = true;
   document.body.classList.remove('escaped-open');
@@ -586,6 +577,7 @@ function applyShot(name) {
 
 /* ---------------- boot ---------------- */
 sceneEl.innerHTML = buildScene();
+initFx();
 renderInventory();
 refreshLocks();
 const shot = new URLSearchParams(location.search).get('shot');

@@ -10,12 +10,15 @@ clues are hidden in plain sight: the constellations over the dome, the bloom
 labels on the flower pots, a star lens glinting in the fountain, and a brass
 orrery that has not turned in years.
 
-Hand-coded layered SVG scene (rain on the glass dome, drifting fireflies and
-mist, hanging lanterns, a rotating brass orrery, a rippling fountain, layered
-ferns and monstera leaves, mouse parallax), a complete three-lock puzzle
-chain, inventory satchel, progressive hints, a timer, and fully synthesized
-WebAudio sound (rain on glass, splashes, chimes) — no external assets, fonts,
-libraries or network requests. Keyboard and mouse: Tab reaches every hotspot,
+The room is a painted backdrop (`game/assets/conservatory.jpg`) generated
+with an AI image model specifically for this entry; everything else is
+agent-written code: the hotspot layer aligned to the painted objects, brass
+lock fixtures and bloom plaques, living overlays (canvas fireflies, rain
+streaks on the dome, lantern glow, drifting mist, fountain sparkles, dawn
+light spill), a complete three-lock puzzle chain, inventory satchel,
+progressive hints, a timer, and fully synthesized WebAudio sound (rain on
+glass, splashes, chimes) — no external assets, fonts, libraries or network
+requests; the painting ships inside `game/` so it plays offline. Keyboard and mouse: Tab reaches every hotspot,
 number keys work the keypad, arrow keys turn the seed-cabinet dial, Esc
 closes dialogs.
 
