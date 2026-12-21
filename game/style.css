@@ -35,22 +35,45 @@ body {
   box-shadow: 0 0 0 4px #0a1420, 0 24px 80px rgba(0,0,0,.6);
 }
 #scene { position: absolute; inset: 0; }
-#paintWrap { position: absolute; inset: 0; overflow: hidden; }
+#paintWrap { position: absolute; inset: 0; overflow: hidden; background: var(--indigo-deep); }
+/* 2.5D parallax: same painting in three masked depth layers.
+   At rest (screenshot / reduced-motion) no transform is applied and the
+   layers align pixel-for-pixel with the fixtures and hotspots. */
+.layer { position: absolute; inset: 0; will-change: transform; }
 .painting { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.painting-alt { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.layer-far {
+  -webkit-mask-image: radial-gradient(ellipse 27% 44% at 25% 39%, #000 62%, transparent 96%);
+  mask-image: radial-gradient(ellipse 27% 44% at 25% 39%, #000 62%, transparent 96%);
+}
+.layer-near {
+  -webkit-mask-image: linear-gradient(180deg, transparent 60%, rgba(0,0,0,.55) 76%, #000 90%);
+  mask-image: linear-gradient(180deg, transparent 60%, rgba(0,0,0,.55) 76%, #000 90%);
+}
+.layer-midfx { pointer-events: none; }
 #fxCanvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.mouse-light { position: absolute; left: 0; top: 0; width: 44%; aspect-ratio: 1; border-radius: 50%;
+  pointer-events: none; opacity: 0; transition: opacity .6s ease; mix-blend-mode: screen;
+  background: radial-gradient(circle, rgba(255,224,170,.16), rgba(255,210,150,.06) 42%, transparent 68%);
+  will-change: transform; }
 .vignette { position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(ellipse at 50% 42%, transparent 58%, rgba(6,10,20,.42) 100%); }
-.moon-glow { position: absolute; left: 8%; top: 2%; width: 34%; height: 54%; border-radius: 50%;
-  background: radial-gradient(circle, rgba(250,230,180,.20), transparent 68%);
-  animation: haloPulse 7s ease-in-out infinite; pointer-events: none; }
-@keyframes haloPulse { 0%,100% { opacity: .65; } 50% { opacity: 1; } }
-.lantern-glow { position: absolute; border-radius: 50%; pointer-events: none;
-  background: radial-gradient(circle, rgba(255,196,110,.34), transparent 68%);
+  background: radial-gradient(ellipse at 50% 42%, transparent 58%, rgba(6,10,20,.42) 100%);
+  animation: vignetteBreathe 9s ease-in-out infinite; }
+@keyframes vignetteBreathe { 0%,100% { opacity: .82; } 50% { opacity: 1; } }
+.moon-glow { position: absolute; left: 6%; top: 0%; width: 38%; height: 60%; border-radius: 50%;
+  background: radial-gradient(circle, rgba(252,236,190,.26), rgba(250,230,180,.10) 46%, transparent 70%);
+  mix-blend-mode: screen; animation: haloPulse 7s ease-in-out infinite; pointer-events: none; }
+@keyframes haloPulse { 0%,100% { opacity: .6; transform: scale(.97); } 50% { opacity: 1; transform: scale(1.04); } }
+.lantern-glow { position: absolute; border-radius: 50%; pointer-events: none; mix-blend-mode: screen;
+  background: radial-gradient(circle, rgba(255,214,140,.5), rgba(255,186,100,.22) 40%, transparent 70%);
   animation: flicker 3.4s ease-in-out infinite; }
-.glow-a { left: 2.5%; top: 0%; width: 13%; height: 30%; }
-.glow-b { left: 58.5%; top: 9%; width: 10%; height: 26%; animation-delay: -1.2s; }
-.glow-c { left: 89%; top: 17%; width: 8%; height: 20%; animation-delay: -2.1s; }
-@keyframes flicker { 0%,100% { opacity: .8; } 42% { opacity: 1; } 58% { opacity: .72; } 74% { opacity: .95; } }
+.glow-a { left: 1.5%; top: -2%; width: 15%; height: 34%; }
+.glow-b { left: 57.5%; top: 7%; width: 12%; height: 30%; animation-delay: -1.2s; }
+.glow-c { left: 88%; top: 15%; width: 10%; height: 24%; animation-delay: -2.1s; }
+@keyframes flicker { 0%,100% { opacity: .78; } 18% { opacity: .94; } 42% { opacity: 1; } 58% { opacity: .7; } 74% { opacity: .96; } 88% { opacity: .84; } }
+/* screenshot / reduced-motion: freeze every ambient animation */
+#paintWrap.fx-static .moon-glow, #paintWrap.fx-static .lantern-glow,
+#paintWrap.fx-static .vignette, #paintWrap.fx-static .dawn-spill { animation: none; }
 
 /* kanji clue plaque hanging beside the scroll */
 .kanji-plaque {
@@ -102,9 +125,11 @@ body.bolt-open .bolt-bar { transform: translateX(-46%); opacity: .25; }
 .dawn-spill { position: absolute; left: 70%; top: 4%; width: 30%; height: 88%;
   background: radial-gradient(ellipse at 58% 55%, rgba(255,214,150,.95), rgba(255,170,90,.4) 42%, transparent 68%);
   opacity: 0; transition: opacity 1.6s ease; pointer-events: none; mix-blend-mode: screen; }
-body.escaped .dawn-spill { opacity: 1; }
+body.escaped .dawn-spill { opacity: 1; animation: dawnPulse 5s ease-in-out infinite; }
+@keyframes dawnPulse { 0%,100% { filter: brightness(1); } 50% { filter: brightness(1.18); } }
 @media (prefers-reduced-motion: reduce) {
-  .moon-glow, .lantern-glow { animation: none; }
+  .moon-glow, .lantern-glow, .vignette, .dawn-spill { animation: none; }
+  .mouse-light { display: none; }
 }
 
 /* top ribbon */
