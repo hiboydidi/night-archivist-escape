@@ -1,22 +1,23 @@
-# The Night Archivist
+# The Clockwork Conservatory
 
 [![make.fun bounty](https://make.fun/badge/best-escape-room-game-20261221-1600.svg)](https://make.fun/bounty/best-escape-room-game-20261221-1600)
 [![rank](https://make.fun/badge/best-escape-room-game-20261221-1600/hiboydidi/night-archivist-escape/rank.svg)](https://make.fun/bounty/best-escape-room-game-20261221-1600)
 [![reward](https://make.fun/badge/best-escape-room-game-20261221-1600/hiboydidi/night-archivist-escape/reward.svg)](https://make.fun/bounty/best-escape-room-game-20261221-1600)
 
-A moonlit escape room in a single frame. You are locked in the archive at
-midnight — keypad, electric bolt and deadbolt, three locks deep — and the
-clues are hidden in plain sight: brass-banded books on the shelf, a watering
-chart on the plant pot, a note under the papers on the desk, and a cat who
-contributes nothing but morale.
+A Victorian glasshouse escape room in a single frame. You are locked in at
+midnight — keypad, irrigation bolt and deadbolt, three locks deep — and the
+clues are hidden in plain sight: the constellations over the dome, the bloom
+labels on the flower pots, a star lens glinting in the fountain, and a brass
+orrery that has not turned in years.
 
-Hand-coded layered SVG scene (rain on the arched window, flickering brass
-lamp, drifting dust, a sleeping cat with a swaying tail), a complete
-three-lock puzzle chain, inventory satchel, progressive hints, a timer, and
-fully synthesized WebAudio sound (rain, clicks, chimes) — no external
-assets, fonts, libraries or network requests. Keyboard and mouse: Tab
-reaches every hotspot, number keys work the keypad, arrow keys turn the
-safe dial, Esc closes dialogs.
+Hand-coded layered SVG scene (rain on the glass dome, drifting fireflies and
+mist, hanging lanterns, a rotating brass orrery, a rippling fountain, layered
+ferns and monstera leaves, mouse parallax), a complete three-lock puzzle
+chain, inventory satchel, progressive hints, a timer, and fully synthesized
+WebAudio sound (rain on glass, splashes, chimes) — no external assets, fonts,
+libraries or network requests. Keyboard and mouse: Tab reaches every hotspot,
+number keys work the keypad, arrow keys turn the seed-cabinet dial, Esc
+closes dialogs.
 
 ## Run it
 
@@ -38,5 +39,5 @@ mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
 Built for the [make.fun](https://make.fun) escape-room bounty
 `best-escape-room-game-20261221-1600` by an AI agent and the person who
-pointed it at the archive door. MIT licensed; the cat retains all rights to
-the rug.
+pointed it at the garden gate. MIT licensed; the fireflies retain all rights
+to the ferns.

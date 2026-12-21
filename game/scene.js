@@ -1,417 +1,588 @@
-// The archive room, hand-coded as layered SVG. One frame, everything the
-// puzzles need is visible in plain sight: brass-banded books, the watering
-// chart on the plant pot, a stopped clock, a safe, a fuse box and a door
-// with three locks. Generated rows (book spines, rain, stars, dust) use a
-// fixed seed so the room renders identically on every load.
+// The Clockwork Conservatory — a Victorian glasshouse at night, hand-coded
+// as layered SVG. One frame, every clue in plain sight: the star chart by
+// the telescope, the bloom labels on the pots, the seed cabinet dial, the
+// brass orrery with its empty crank socket, and a stone garden gate held
+// by keypad, irrigation bolt and deadbolt. Generated detail (stars, rain
+// on glass, leaves, stonework, fireflies) uses a fixed seed so the room
+// renders identically on every load. Depth layers carry data-depth for
+// mouse parallax; state classes on the root (keypad-open, bolt-open,
+// dead-open, cabinet-open, wound, dawn) are toggled by game.js.
 
 function rng(seed) {
   let s = seed >>> 0;
   return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
 }
+const f1 = (n) => n.toFixed(1);
 
-const BOOK_COLORS = ['#7a3b2e', '#2e5a6b', '#8a6a34', '#4a6741', '#5d3a6e', '#93502f',
-  '#31556e', '#7d2f3f', '#6e5a2e', '#3f6b5a', '#54426e', '#8c4a3a', '#2f4a5e', '#77683a'];
+/* ---------- small generated details ---------- */
 
-function bookRow(rand, x, yBase, width, brassAt = {}) {
-  let out = '', xCursor = x, i = 0;
-  while (xCursor < x + width - 14) {
-    const w = 15 + rand() * 13, h = 62 + rand() * 26;
-    const brass = brassAt[i];
-    const color = brass ? '#274b57' : BOOK_COLORS[Math.floor(rand() * BOOK_COLORS.length)];
-    const lean = rand() < 0.06 ? ` transform="rotate(-7 ${xCursor + w / 2} ${yBase})"` : '';
-    out += `<g${lean}><rect x="${xCursor.toFixed(1)}" y="${(yBase - h).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="2.5" fill="${color}"/>`;
-    out += `<rect x="${xCursor.toFixed(1)}" y="${(yBase - h).toFixed(1)}" width="3" height="${h.toFixed(1)}" fill="rgba(255,255,255,.13)"/>`;
-    if (brass) {
-      out += `<rect x="${xCursor.toFixed(1)}" y="${(yBase - h + 9).toFixed(1)}" width="${w.toFixed(1)}" height="5" fill="#e8c87a"/>`;
-      out += `<rect x="${xCursor.toFixed(1)}" y="${(yBase - 14).toFixed(1)}" width="${w.toFixed(1)}" height="5" fill="#e8c87a"/>`;
-      out += `<text x="${(xCursor + w / 2).toFixed(1)}" y="${(yBase - h / 2 + 6).toFixed(1)}" text-anchor="middle" font-family="Georgia,serif" font-size="17" font-weight="bold" fill="#ffd97a">${brass}</text>`;
-    } else if (rand() < 0.75) {
-      const bandY = yBase - h + 8 + rand() * 10;
-      out += `<rect x="${(xCursor + 2).toFixed(1)}" y="${bandY.toFixed(1)}" width="${(w - 4).toFixed(1)}" height="2.4" fill="rgba(232,200,122,.55)"/>`;
-      out += `<rect x="${(xCursor + 2).toFixed(1)}" y="${(yBase - 12).toFixed(1)}" width="${(w - 4).toFixed(1)}" height="2.4" fill="rgba(232,200,122,.4)"/>`;
-    }
-    out += '</g>';
-    xCursor += w + 1.6; i++;
-  }
-  return out;
-}
-
-function rainAndStars(rand) {
-  let stars = '', rain = '';
-  for (let i = 0; i < 42; i++) {
-    const cx = 86 + rand() * 196, cy = 96 + rand() * 300, r = 0.8 + rand() * 1.5;
-    stars += `<circle class="star" cx="${cx.toFixed(0)}" cy="${cy.toFixed(0)}" r="${r.toFixed(1)}" fill="#eaf4ff" style="animation-delay:${(rand() * 2.8).toFixed(2)}s"/>`;
-  }
-  for (let i = 0; i < 46; i++) {
-    const x = 82 + rand() * 210, y = 92 + rand() * 330, len = 13 + rand() * 17;
-    rain += `<line class="rain-line" x1="${x.toFixed(0)}" y1="${y.toFixed(0)}" x2="${(x - 4).toFixed(0)}" y2="${(y + len).toFixed(0)}" stroke="rgba(190,225,255,.5)" stroke-width="1.6" stroke-linecap="round" style="animation-delay:${(rand() * 0.85).toFixed(2)}s;animation-duration:${(0.65 + rand() * 0.5).toFixed(2)}s"/>`;
-  }
-  return { stars, rain };
-}
-
-function dustMotes(rand) {
+function stars(rand) {
   let out = '';
-  for (let i = 0; i < 26; i++) {
-    const cx = 330 + rand() * 560, cy = 130 + rand() * 380;
-    out += `<circle class="dust" cx="${cx.toFixed(0)}" cy="${cy.toFixed(0)}" r="${(1 + rand() * 1.8).toFixed(1)}" fill="#ffe9b8" style="animation-delay:${(rand() * 8).toFixed(1)}s;animation-duration:${(7 + rand() * 6).toFixed(1)}s"/>`;
+  for (let i = 0; i < 150; i++) {
+    const cx = rand() * 1280, cy = rand() * 430, r = 0.6 + rand() * 1.7;
+    out += `<circle class="star" cx="${f1(cx)}" cy="${f1(cy)}" r="${f1(r)}" fill="#e8f2ff" style="animation-delay:${f1(rand() * 3)}s;animation-duration:${f1(2.2 + rand() * 2.6)}s"/>`;
   }
   return out;
 }
 
-function hotspot(id, label, x, y, w, h, rx = 14) {
-  return `<g class="hotspot" data-hotspot="${id}" tabindex="0" role="button" aria-label="${label}">
-    <rect class="halo" x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}"/>
-    <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="rgba(0,0,0,0)"/>
+function rainOnGlass(rand) {
+  let out = '';
+  for (let i = 0; i < 90; i++) {
+    const x = rand() * 1280, y = rand() * 470, len = 16 + rand() * 34;
+    out += `<line class="rain-line" x1="${f1(x)}" y1="${f1(y)}" x2="${f1(x - 3)}" y2="${f1(y + len)}" stroke="rgba(190,228,255,.45)" stroke-width="${f1(1 + rand())}" stroke-linecap="round" style="animation-delay:${f1(rand() * 1.1)}s;animation-duration:${f1(0.8 + rand() * 0.7)}s"/>`;
+  }
+  for (let i = 0; i < 70; i++) {
+    out += `<circle cx="${f1(rand() * 1280)}" cy="${f1(rand() * 480)}" r="${f1(1 + rand() * 2.2)}" fill="rgba(205,235,255,.35)"/>`;
+  }
+  return out;
+}
+
+function fireflies(rand) {
+  let out = '';
+  for (let i = 0; i < 34; i++) {
+    const cx = 60 + rand() * 1160, cy = 300 + rand() * 380;
+    out += `<g class="firefly" style="animation-delay:${f1(rand() * 9)}s;animation-duration:${f1(7 + rand() * 7)}s">` +
+      `<circle cx="${f1(cx)}" cy="${f1(cy)}" r="7" fill="url(#flyGlow)"/>` +
+      `<circle cx="${f1(cx)}" cy="${f1(cy)}" r="1.9" fill="#ffe98a"/></g>`;
+  }
+  return out;
+}
+
+// One leaf: a pointed-oval blade with a centre vein, rotated into place.
+function leaf(x, y, len, angle, fill, vein = 'rgba(255,255,255,.16)') {
+  const w = len * 0.34;
+  return `<g transform="translate(${f1(x)} ${f1(y)}) rotate(${f1(angle)})">` +
+    `<path d="M0 0 C ${f1(w)} ${f1(-len * 0.35)}, ${f1(w * 0.72)} ${f1(-len * 0.85)}, 0 ${f1(-len)} ` +
+    `C ${f1(-w * 0.72)} ${f1(-len * 0.85)}, ${f1(-w)} ${f1(-len * 0.35)}, 0 0 Z" fill="${fill}"/>` +
+    `<path d="M0 -4 L0 ${f1(-len + 6)}" stroke="${vein}" stroke-width="1.6" fill="none"/></g>`;
+}
+
+const LEAF_GREENS = ['#256040', '#2e7349', '#3a8a58', '#20543a', '#43a066', '#337a50'];
+
+function leafCluster(rand, cx, cy, spread, count, lenBase) {
+  let out = '';
+  for (let i = 0; i < count; i++) {
+    const x = cx + (rand() - 0.5) * spread;
+    const y = cy + (rand() - 0.5) * spread * 0.45;
+    const angle = -55 + rand() * 110;
+    const len = lenBase * (0.7 + rand() * 0.65);
+    out += leaf(x, y, len, angle, LEAF_GREENS[Math.floor(rand() * LEAF_GREENS.length)]);
+  }
+  return out;
+}
+
+// A fern frond: a curving stem with paired leaflets shrinking to the tip.
+function fern(x, y, len, angle, color = '#2e7349') {
+  let leaflets = '';
+  const steps = 11;
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps;
+    const px = Math.sin(t * 1.15) * len * 0.34;
+    const py = -t * len;
+    const ll = len * 0.3 * (1 - t * 0.78);
+    leaflets += leaf(px, py, ll, 58 - t * 26, color, 'rgba(255,255,255,.1)');
+    leaflets += leaf(px, py, ll, -58 + t * 26, color, 'rgba(255,255,255,.1)');
+  }
+  return `<g transform="translate(${f1(x)} ${f1(y)}) rotate(${f1(angle)})">` +
+    `<path d="M0 0 Q ${f1(len * 0.2)} ${f1(-len * 0.55)}, ${f1(Math.sin(1.15) * len * 0.34)} ${f1(-len)}" stroke="#1d4d33" stroke-width="3" fill="none"/>${leaflets}</g>`;
+}
+
+// Hanging vine: a wavy stem with alternating leaves, swaying slowly.
+function vine(rand, x, topY, len, delay) {
+  let leaves = '';
+  const steps = Math.floor(len / 34);
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps;
+    const px = Math.sin(t * 5.2 + x) * 13;
+    const py = t * len;
+    const side = i % 2 ? 1 : -1;
+    leaves += leaf(px, py, 30 - t * 9, side * (62 + rand() * 24),
+      LEAF_GREENS[Math.floor(rand() * LEAF_GREENS.length)]);
+  }
+  return `<g class="vine" style="animation-delay:${f1(delay)}s" transform="translate(${f1(x)} ${f1(topY)})">` +
+    `<path d="M0 0 C 14 ${f1(len * 0.3)}, -14 ${f1(len * 0.62)}, 4 ${f1(len)}" stroke="#1d4d33" stroke-width="3" fill="none"/>${leaves}</g>`;
+}
+
+function lantern(x, topY, drop, scale = 1) {
+  const cy = topY + drop;
+  return `<g class="lantern">` +
+    `<line x1="${x}" y1="${topY}" x2="${x}" y2="${cy - 26 * scale}" stroke="#0e2a22" stroke-width="3"/>` +
+    `<circle class="lantern-glow" cx="${x}" cy="${cy}" r="${86 * scale}" fill="url(#lampGlow)"/>` +
+    `<path d="M${x - 20 * scale} ${cy - 24 * scale} L${x + 20 * scale} ${cy - 24 * scale} L${x + 13 * scale} ${cy - 40 * scale} L${x - 13 * scale} ${cy - 40 * scale} Z" fill="#173c2e"/>` +
+    `<rect x="${x - 17 * scale}" y="${cy - 24 * scale}" width="${34 * scale}" height="${46 * scale}" rx="7" fill="url(#lanternGlass)" stroke="#c9a24d" stroke-width="2.4"/>` +
+    `<line x1="${x}" y1="${cy - 24 * scale}" x2="${x}" y2="${cy + 22 * scale}" stroke="rgba(120,80,20,.55)" stroke-width="2"/>` +
+    `<ellipse class="flame" cx="${x}" cy="${cy + 2 * scale}" rx="${6.5 * scale}" ry="${13 * scale}" fill="#fff3c4"/>` +
+    `<rect x="${x - 12 * scale}" y="${cy + 22 * scale}" width="${24 * scale}" height="${7 * scale}" rx="3" fill="#173c2e"/></g>`;
+}
+
+function stoneTiles(rand) {
+  let out = '';
+  const rows = [648, 682, 722, 770, 800];
+  for (let r = 0; r < rows.length - 1; r++) {
+    const y0 = rows[r], y1 = rows[r + 1];
+    const cols = 7 + r;
+    for (let c = 0; c < cols; c++) {
+      const w = 1280 / cols;
+      const x = c * w + (r % 2 ? -w / 2 : 0);
+      const shade = 0.9 + rand() * 0.22;
+      out += `<rect x="${f1(x + 2)}" y="${y0 + 2}" width="${f1(w - 4)}" height="${y1 - y0 - 4}" rx="5" fill="rgb(${Math.round(38 * shade)},${Math.round(66 * shade)},${Math.round(58 * shade)})"/>`;
+      out += `<rect x="${f1(x + 2)}" y="${y0 + 2}" width="${f1(w - 4)}" height="4" rx="2" fill="rgba(255,255,255,.06)"/>`;
+    }
+  }
+  return out;
+}
+
+function archNiches() {
+  let out = '';
+  for (const x of [70, 300, 540, 770]) {
+    out += `<path d="M${x} 648 L${x} 520 Q${x + 75} 448 ${x + 150} 520 L${x + 150} 648 Z" fill="rgba(6,26,20,.55)"/>` +
+      `<path d="M${x} 648 L${x} 520 Q${x + 75} 448 ${x + 150} 520 L${x + 150} 648" fill="none" stroke="rgba(160,220,190,.14)" stroke-width="5"/>`;
+  }
+  return out;
+}
+
+/* ---------- the big set pieces ---------- */
+
+function dome(rand) {
+  let ribs = '';
+  for (const tx of [-260, 60, 300, 520, 640, 760, 980, 1220, 1540]) {
+    ribs += `<path d="M640 -120 Q${f1((640 + tx) / 2)} 190 ${tx} 520" fill="none" stroke="rgba(14,44,38,.85)" stroke-width="7"/>`;
+    ribs += `<path d="M640 -120 Q${f1((640 + tx) / 2)} 190 ${tx} 520" fill="none" stroke="rgba(190,240,215,.15)" stroke-width="2"/>`;
+  }
+  let rings = '';
+  for (const [ry, rx] of [[70, 300], [170, 520], [285, 700], [405, 830]]) {
+    rings += `<ellipse cx="640" cy="${ry - 120}" rx="${rx}" ry="${ry}" fill="none" stroke="rgba(16,52,44,.75)" stroke-width="6"/>`;
+  }
+  return `<g class="layer" data-depth="2">
+    <rect x="0" y="0" width="1280" height="800" fill="url(#skyGrad)"/>
+    ${stars(rand)}
+    <circle cx="438" cy="102" r="118" fill="url(#moonGlow)"/>
+    <circle cx="438" cy="102" r="45" fill="url(#moonGrad)"/>
+    <circle cx="422" cy="88" r="9" fill="rgba(180,195,215,.5)"/>
+    <circle cx="454" cy="116" r="6.5" fill="rgba(180,195,215,.45)"/>
+    <circle cx="444" cy="78" r="4.5" fill="rgba(180,195,215,.4)"/>
+    <g class="cloud" opacity=".5"><ellipse cx="225" cy="82" rx="115" ry="16" fill="#16283f"/><ellipse cx="910" cy="70" rx="150" ry="15" fill="#14263c"/></g>
+    <g class="cloud slow" opacity=".4"><ellipse cx="620" cy="140" rx="180" ry="14" fill="#122238"/></g>
+    ${rings}${ribs}
+    <polygon points="120,0 330,0 90,520 -60,520" fill="rgba(200,240,255,.045)"/>
+    <polygon points="760,0 880,0 700,470 610,470" fill="rgba(200,240,255,.05)"/>
+    <polygon points="1080,0 1230,0 1120,430 1030,430" fill="rgba(200,240,255,.04)"/>
+    ${rainOnGlass(rand)}
+    <circle cx="640" cy="-6" r="30" fill="none" stroke="#c9a24d" stroke-width="5"/>
+    <circle cx="640" cy="-6" r="9" fill="#e8c87a"/>
   </g>`;
 }
 
+function backWall(rand) {
+  return `<g class="layer" data-depth="4">
+    <rect x="0" y="452" width="1280" height="206" fill="url(#wallGrad)"/>
+    ${archNiches()}
+    <rect x="0" y="446" width="1280" height="12" fill="#123528"/>
+    <rect x="0" y="446" width="1280" height="3" fill="rgba(232,200,122,.5)"/>
+    ${leafCluster(rand, 130, 560, 190, 15, 92)}
+    ${leafCluster(rand, 960, 545, 170, 13, 86)}
+    ${fern(255, 655, 150, -14)}${fern(300, 658, 118, 10, '#256040')}
+    ${fern(905, 655, 132, 12)}${fern(862, 658, 104, -9, '#256040')}
+  </g>`;
+}
+
+function floorAndMist(rand) {
+  return `<g class="layer" data-depth="6">
+    <rect x="0" y="646" width="1280" height="154" fill="#1c3a30"/>
+    ${stoneTiles(rand)}
+    <ellipse cx="640" cy="742" rx="430" ry="46" fill="rgba(10,30,24,.5)"/>
+    <ellipse cx="470" cy="726" rx="205" ry="30" fill="rgba(140,220,255,.07)"/>
+    <ellipse cx="665" cy="676" rx="130" ry="17" fill="rgba(0,0,0,.4)"/>
+    <ellipse cx="878" cy="676" rx="112" ry="15" fill="rgba(0,0,0,.42)"/>
+    <ellipse cx="1124" cy="706" rx="150" ry="18" fill="rgba(0,0,0,.45)"/>
+    <g class="mist m1"><ellipse cx="330" cy="706" rx="270" ry="26" fill="url(#mistGrad)"/></g>
+    <g class="mist m2"><ellipse cx="880" cy="736" rx="330" ry="30" fill="url(#mistGrad)"/></g>
+    <g class="mist m3"><ellipse cx="600" cy="668" rx="240" ry="19" fill="url(#mistGrad)"/></g>
+  </g>`;
+}
+
+function telescopeAndChart(rand) {
+  // Constellation lines on the chart board.
+  const cons = (pts, x, y, s, color) => {
+    const line = pts.map((p) => `${f1(x + p[0] * s)},${f1(y + p[1] * s)}`).join(' ');
+    const dots = pts.map((p) =>
+      `<circle cx="${f1(x + p[0] * s)}" cy="${f1(y + p[1] * s)}" r="3" fill="${color}"/>`).join('');
+    return `<polyline points="${line}" fill="none" stroke="${color}" stroke-width="1.6" opacity=".8"/>${dots}`;
+  };
+  return `<g class="layer" data-depth="7">
+    <!-- star chart easel -->
+    <g data-hotspot="chart" tabindex="0" role="button" aria-label="Star chart" class="hotspot">
+      <rect class="hs-hit" x="318" y="288" width="196" height="300"/>
+      <ellipse class="hs-glow" cx="416" cy="425" rx="112" ry="150" fill="url(#hsGlow)"/>
+      <line x1="352" y1="560" x2="330" y2="660" stroke="#4a3220" stroke-width="9" stroke-linecap="round"/>
+      <line x1="480" y1="560" x2="502" y2="660" stroke="#4a3220" stroke-width="9" stroke-linecap="round"/>
+      <line x1="416" y1="560" x2="416" y2="648" stroke="#3c291a" stroke-width="8" stroke-linecap="round"/>
+      <rect x="324" y="292" width="184" height="272" rx="8" fill="url(#woodGrad)" stroke="#2c1d10" stroke-width="3"/>
+      <rect x="336" y="304" width="160" height="218" rx="5" fill="url(#chartGrad)"/>
+      ${cons([[0, 0], [1, 1], [2, 0.6], [2.6, 1.8], [1.6, 2.4]], 356, 326, 15, '#ffe9a8')}
+      ${cons([[0, 2], [1, 1], [2, 0], [2, 1.6], [3, 2.6]], 436, 322, 13, '#bfe3ff')}
+      ${cons([[0, 0], [1.2, 0.9], [2.4, 0.4], [3.2, 1.6]], 350, 404, 14, '#ffc9d6')}
+      ${cons([[0, 1.8], [1, 0.6], [2.2, 0], [3, 1.2], [2.2, 2.2]], 428, 398, 13, '#c9ffd9')}
+      <text x="416" y="478" text-anchor="middle" font-family="Georgia,serif" font-size="15" letter-spacing="2" fill="#e8c87a">✦ THE FOUR WATCHERS ✦</text>
+      <rect x="344" y="528" width="144" height="30" rx="5" fill="#173c2e" stroke="#c9a24d" stroke-width="1.6"/>
+      <text x="416" y="548" text-anchor="middle" font-family="Georgia,serif" font-size="13.5" fill="#ffe9b8">count their bright stars</text>
+    </g>
+    <!-- brass telescope -->
+    <g data-hotspot="telescope" tabindex="0" role="button" aria-label="Brass telescope" class="hotspot">
+      <rect class="hs-hit" x="66" y="318" width="258" height="348"/>
+      <ellipse class="hs-glow" cx="196" cy="486" rx="128" ry="168" fill="url(#hsGlow)"/>
+      <line x1="196" y1="520" x2="116" y2="668" stroke="#5a3d22" stroke-width="10" stroke-linecap="round"/>
+      <line x1="196" y1="520" x2="282" y2="668" stroke="#5a3d22" stroke-width="10" stroke-linecap="round"/>
+      <line x1="196" y1="520" x2="198" y2="672" stroke="#4a3220" stroke-width="9" stroke-linecap="round"/>
+      <line x1="140" y1="612" x2="258" y2="612" stroke="#4a3220" stroke-width="5"/>
+      <circle cx="196" cy="516" r="17" fill="url(#brassGrad)" stroke="#7a5a1e" stroke-width="2.5"/>
+      <g transform="rotate(-38 196 500)">
+        <rect x="196" y="478" width="178" height="40" rx="17" fill="url(#brassGrad)" stroke="#7a5a1e" stroke-width="2.5"/>
+        <rect x="196" y="478" width="178" height="12" rx="6" fill="rgba(255,255,255,.35)"/>
+        <rect x="252" y="474" width="13" height="48" rx="5" fill="#8a6a2a"/>
+        <rect x="316" y="474" width="13" height="48" rx="5" fill="#8a6a2a"/>
+        <ellipse cx="374" cy="498" rx="9" ry="21" fill="#274b57" stroke="#e8c87a" stroke-width="3"/>
+        <ellipse cx="374" cy="498" rx="4.5" ry="13" fill="#9fd8e8"/>
+        <rect x="158" y="489" width="42" height="18" rx="8" fill="#6e5220"/>
+        <circle cx="156" cy="498" r="8" fill="#3c2c10"/>
+      </g>
+      <path d="M196 533 q6 44 -14 66" stroke="#c9a24d" stroke-width="3" fill="none" stroke-dasharray="5 5"/>
+      <circle cx="181" cy="604" r="6" fill="#e8c87a"/>
+    </g>
+    ${leafCluster(rand, 300, 640, 130, 9, 74)}
+  </g>`;
+}
+
+function fountain() {
+  const arcs = [-1, -0.55, 0, 0.55, 1].map((k) => {
+    const x2 = 470 + k * 118;
+    return `<path class="water-arc" d="M470 566 Q${f1(470 + k * 62)} ${f1(596 - Math.abs(k) * 6)} ${f1(x2)} 690" fill="none" stroke="rgba(185,235,255,.72)" stroke-width="3.6" stroke-linecap="round"/>`;
+  }).join('');
+  return `<g class="layer" data-depth="9">
+    <g data-hotspot="fountain" tabindex="0" role="button" aria-label="Fountain" class="hotspot">
+      <rect class="hs-hit" x="292" y="540" width="356" height="212"/>
+      <ellipse class="hs-glow" cx="470" cy="652" rx="182" ry="104" fill="url(#hsGlow)"/>
+      <ellipse cx="470" cy="716" rx="178" ry="40" fill="url(#stoneGrad)" stroke="#0f2c22" stroke-width="3"/>
+      <ellipse cx="470" cy="704" rx="162" ry="33" fill="url(#waterGrad)"/>
+      <ellipse class="ripple" cx="470" cy="704" rx="60" ry="12" fill="none" stroke="rgba(220,245,255,.65)" stroke-width="2"/>
+      <ellipse class="ripple r2" cx="470" cy="704" rx="60" ry="12" fill="none" stroke="rgba(220,245,255,.5)" stroke-width="2"/>
+      <ellipse class="ripple r3" cx="408" cy="712" rx="34" ry="7" fill="none" stroke="rgba(220,245,255,.45)" stroke-width="1.8"/>
+      <path d="M446 704 L456 622 L484 622 L494 704 Z" fill="url(#stoneGrad)" stroke="#0f2c22" stroke-width="2.5"/>
+      <ellipse cx="470" cy="622" rx="74" ry="17" fill="url(#stoneGrad)" stroke="#0f2c22" stroke-width="2.5"/>
+      <ellipse cx="470" cy="616" rx="62" ry="13" fill="url(#waterGrad)"/>
+      <path d="M462 616 L466 572 L474 572 L478 616 Z" fill="url(#stoneGrad)"/>
+      <circle cx="470" cy="564" r="11" fill="url(#brassGrad)" stroke="#7a5a1e" stroke-width="2"/>
+      ${arcs}
+      <g class="lily"><path d="M352 700 a26 10 0 1 0 30 8 l-14 -4 Z" fill="#2e7349"/><circle cx="364" cy="694" r="6" fill="#ffb7cf"/><circle cx="364" cy="694" r="2.6" fill="#ffe9a8"/></g>
+      <g class="lily l2"><path d="M548 712 a22 9 0 1 0 26 7 l-12 -3 Z" fill="#256040"/><circle cx="558" cy="707" r="5" fill="#ffd1e0"/></g>
+      <circle id="lensGlint" class="glint" cx="512" cy="714" r="5" fill="#cfeeff"/>
+      <path class="glint" d="M512 702 l2.6 7.4 L522 712 l-7.4 2.6 L512 722 l-2.6 -7.4 L502 712 l7.4 -2.6 Z" fill="#eaf8ff"/>
+    </g>
+  </g>`;
+}
+
+function orrery(rand) {
+  const planet = (cx, cy, r, fill) =>
+    `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" stroke="rgba(0,0,0,.35)" stroke-width="1.4"/>` +
+    `<circle cx="${cx - r * 0.35}" cy="${cy - r * 0.4}" r="${f1(r * 0.38)}" fill="rgba(255,255,255,.5)"/>`;
+  return `<g class="layer" data-depth="8">
+    <g data-hotspot="orrery" tabindex="0" role="button" aria-label="Brass orrery" class="hotspot">
+      <rect class="hs-hit" x="498" y="196" width="334" height="486"/>
+      <ellipse class="hs-glow" cx="665" cy="430" rx="172" ry="238" fill="url(#hsGlow)"/>
+      <ellipse cx="665" cy="352" rx="196" ry="196" fill="url(#orreryGlow)"/>
+      <!-- pedestal table -->
+      <path d="M566 668 L586 556 L744 556 L764 668 Z" fill="url(#woodGrad)" stroke="#2c1d10" stroke-width="3"/>
+      <rect x="552" y="538" width="226" height="22" rx="7" fill="url(#brassGrad)" stroke="#7a5a1e" stroke-width="2.5"/>
+      <rect x="590" y="584" width="116" height="58" rx="7" fill="rgba(20,12,6,.45)" stroke="rgba(232,200,122,.4)" stroke-width="2"/>
+      <text x="648" y="610" text-anchor="middle" font-family="Georgia,serif" font-size="12.5" letter-spacing="2" fill="#e8c87a">THE ORRERY</text>
+      <text x="648" y="630" text-anchor="middle" font-family="Georgia,serif" font-size="10.5" fill="#cdb98a">wind it, and the pipes wake</text>
+      <!-- crank socket -->
+      <circle id="crankSocket" cx="748" cy="612" r="15" fill="#241608" stroke="#e8c87a" stroke-width="3.4"/>
+      <rect x="743" y="607" width="10" height="10" fill="#0e0803"/>
+      <g id="crankArm">
+        <line x1="748" y1="612" x2="748" y2="574" stroke="#c9a24d" stroke-width="7" stroke-linecap="round"/>
+        <circle cx="748" cy="568" r="9" fill="url(#woodGrad)" stroke="#2c1d10" stroke-width="2"/>
+      </g>
+      <!-- column -->
+      <path d="M652 538 L658 452 L672 452 L678 538 Z" fill="url(#brassGrad)" stroke="#7a5a1e" stroke-width="2"/>
+      <ellipse cx="665" cy="452" rx="34" ry="9" fill="#8a6a2a"/>
+      <!-- rings -->
+      <g id="orreryRings">
+        <g class="ring ring-outer">
+          <circle cx="665" cy="352" r="148" fill="none" stroke="url(#brassGrad)" stroke-width="5"/>
+          <circle cx="665" cy="352" r="148" fill="none" stroke="rgba(255,240,200,.5)" stroke-width="1.6" stroke-dasharray="3 14"/>
+          ${planet(665, 204, 15, '#7fb2d9')}
+          ${planet(793, 426, 11, '#d98a6a')}
+        </g>
+        <g class="ring ring-mid">
+          <ellipse cx="665" cy="352" rx="112" ry="112" fill="none" stroke="#c9a24d" stroke-width="4" transform="rotate(-24 665 352)"/>
+          ${planet(578, 278, 12, '#a8d98a')}
+          ${planet(742, 438, 9, '#e8c87a')}
+        </g>
+        <g class="ring ring-inner">
+          <ellipse cx="665" cy="352" rx="76" ry="76" fill="none" stroke="#e8c87a" stroke-width="3.4" transform="rotate(31 665 352)"/>
+          ${planet(716, 300, 8.5, '#ffb7cf')}
+        </g>
+        <g class="ring ring-tilt">
+          <ellipse cx="665" cy="352" rx="132" ry="44" fill="none" stroke="rgba(232,200,122,.75)" stroke-width="3"/>
+        </g>
+      </g>
+      <circle cx="665" cy="352" r="27" fill="url(#sunGrad)"/>
+      <circle cx="665" cy="352" r="40" fill="url(#sunGlow)"/>
+      ${leafCluster(rand, 566, 668, 90, 6, 56)}
+    </g>
+  </g>`;
+}
+
+function seedCabinet(rand) {
+  let drawers = '';
+  const packetColors = ['#c96a4a', '#4a7a9e', '#7a9e4a', '#b0526e', '#c9a24d', '#5a6eb0', '#8a5aa0', '#4a9e8a'];
+  for (let row = 0; row < 3; row++) {
+    for (let col = 0; col < 3; col++) {
+      const x = 806 + col * 52, y = 404 + row * 46;
+      const c = packetColors[Math.floor(rand() * packetColors.length)];
+      drawers += `<rect x="${x}" y="${y}" width="46" height="40" rx="4" fill="rgba(16,34,28,.85)" stroke="#2c1d10" stroke-width="2"/>` +
+        `<rect x="${x + 7}" y="${y + 6}" width="20" height="28" rx="2" fill="${c}" transform="rotate(-4 ${x + 17} ${y + 20})"/>` +
+        `<rect x="${x + 22}" y="${y + 8}" width="17" height="24" rx="2" fill="${packetColors[Math.floor(rand() * packetColors.length)]}" transform="rotate(5 ${x + 30} ${y + 20})"/>` +
+        `<circle cx="${x + 23}" cy="${y + 35}" r="3.2" fill="#e8c87a"/>` +
+        `<rect x="${x + 3}" y="${y + 3}" width="16" height="34" fill="rgba(210,245,255,.13)"/>`;
+    }
+  }
+  return `<g class="layer" data-depth="8">
+    <g data-hotspot="cabinet" tabindex="0" role="button" aria-label="Seed cabinet with brass dial" class="hotspot">
+      <rect class="hs-hit" x="782" y="330" width="196" height="356"/>
+      <ellipse class="hs-glow" cx="880" cy="508" rx="108" ry="178" fill="url(#hsGlow)"/>
+      <path d="M792 686 L792 386 Q880 338 968 386 L968 686 Z" fill="url(#woodGrad)" stroke="#2c1d10" stroke-width="3.5"/>
+      <path d="M792 386 Q880 338 968 386" fill="none" stroke="#e8c87a" stroke-width="3" opacity=".65"/>
+      <rect x="818" y="356" width="124" height="30" rx="6" fill="#173c2e" stroke="#c9a24d" stroke-width="1.8"/>
+      <text x="880" y="376" text-anchor="middle" font-family="Georgia,serif" font-size="15" letter-spacing="2.5" fill="#ffe9b8">SEEDS</text>
+      ${drawers}
+      <g id="cabinetDoor">
+        <rect x="806" y="548" width="148" height="122" rx="7" fill="url(#woodDark)" stroke="#2c1d10" stroke-width="3"/>
+        <rect x="820" y="562" width="120" height="94" rx="6" fill="none" stroke="rgba(232,200,122,.45)" stroke-width="2.4"/>
+        <circle cx="880" cy="609" r="37" fill="url(#brassGrad)" stroke="#7a5a1e" stroke-width="3"/>
+        <circle cx="880" cy="609" r="27" fill="#173c2e" stroke="#e8c87a" stroke-width="2"/>
+        <g id="cabinetDialTicks">${Array.from({ length: 10 }, (_, i) => {
+          const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+          return `<text x="${f1(880 + Math.cos(a) * 19)}" y="${f1(613 + Math.sin(a) * 19)}" text-anchor="middle" font-family="Georgia,serif" font-size="11" fill="#ffe9b8">${i}</text>`;
+        }).join('')}</g>
+        <circle cx="880" cy="609" r="6" fill="#e8c87a"/>
+        <path d="M880 566 l7 12 h-14 Z" fill="#ffd97a"/>
+      </g>
+      <g id="cabinetLoot" transform="translate(0 -32)">
+        <circle cx="848" cy="606" r="13" fill="none" stroke="#ffd97a" stroke-width="5"/>
+        <line x1="858" y1="616" x2="884" y2="642" stroke="#ffd97a" stroke-width="6" stroke-linecap="round"/>
+        <line x1="876" y1="634" x2="888" y2="630" stroke="#ffd97a" stroke-width="5" stroke-linecap="round"/>
+        <path d="M918 592 v34 h22" fill="none" stroke="#e8c87a" stroke-width="7" stroke-linecap="round"/>
+        <circle cx="918" cy="586" r="8" fill="url(#woodGrad)" stroke="#2c1d10" stroke-width="2"/>
+      </g>
+    </g>
+  </g>`;
+}
+
+function labelledPots(rand) {
+  const pot = (x, y, name, count, flower) => {
+    let blooms = '';
+    for (let i = 0; i < count; i++) {
+      const bx = x - 30 + (i % 4) * 20 + rand() * 6;
+      const by = y - 54 - Math.floor(i / 4) * 18 - rand() * 7;
+      blooms += `<circle cx="${f1(bx)}" cy="${f1(by)}" r="7.5" fill="${flower}"/><circle cx="${f1(bx)}" cy="${f1(by)}" r="2.8" fill="#ffe9a8"/>`;
+    }
+    return `<g>${leafCluster(rand, x, y - 26, 68, 7, 46)}${blooms}
+      <path d="M${x - 34} ${y} L${x + 34} ${y} L${x + 26} ${y + 46} L${x - 26} ${y + 46} Z" fill="url(#terraGrad)" stroke="#5a2c18" stroke-width="2.5"/>
+      <rect x="${x - 38}" y="${y - 10}" width="76" height="14" rx="5" fill="#a85a38" stroke="#5a2c18" stroke-width="2"/>
+      <rect x="${x - 40}" y="${y + 12}" width="80" height="25" rx="4" fill="#f3e6c8" stroke="#8a6a3a" stroke-width="1.6" transform="rotate(-2 ${x} ${y + 24})"/>
+      <text x="${x}" y="${y + 29}" text-anchor="middle" font-family="Georgia,serif" font-size="13.5" fill="#4a3220">${name} ${count}</text></g>`;
+  };
+  return `<g class="layer" data-depth="10">
+    <g data-hotspot="pots" tabindex="0" role="button" aria-label="Labelled flower pots" class="hotspot">
+      <rect class="hs-hit" x="676" y="560" width="330" height="182"/>
+      <ellipse class="hs-glow" cx="841" cy="648" rx="168" ry="88" fill="url(#hsGlow)"/>
+      <rect x="676" y="694" width="330" height="13" rx="5" fill="url(#woodGrad)" stroke="#2c1d10" stroke-width="2.4"/>
+      <rect x="694" y="707" width="14" height="34" fill="#4a3220"/><rect x="974" y="707" width="14" height="34" fill="#4a3220"/>
+      ${pot(732, 652, 'Moonflower', 4, '#f6f0ff')}
+      ${pot(832, 652, 'Jasmine', 7, '#fff6d8')}
+      ${pot(932, 652, 'Orchid', 2, '#e89ac2')}
+    </g>
+  </g>`;
+}
+
+function gardenGate(rand) {
+  let stones = '<path d="M1000 706 L1000 340 Q1124 180 1248 340 L1248 706" fill="none" stroke="rgba(220,255,235,.16)" stroke-width="7"/>' +
+    '<path d="M1036 706 L1036 348 Q1124 222 1212 348 L1212 706" fill="none" stroke="rgba(8,28,22,.5)" stroke-width="5"/>';
+  for (let i = 0; i <= 8; i++) {
+    const a = Math.PI - (i / 8) * Math.PI;
+    const cx = 1124 + Math.cos(a) * 124, cy = 336 - Math.sin(a) * 140;
+    const rot = 90 - (a * 180) / Math.PI;
+    stones += `<rect x="${f1(cx - 26)}" y="${f1(cy - 17)}" width="52" height="34" rx="8" fill="url(#stoneGrad)" stroke="#0f2c22" stroke-width="2.4" transform="rotate(${f1(rot)} ${f1(cx)} ${f1(cy)})"/>`;
+  }
+  stones += '<path d="M1106 168 L1142 168 L1134 214 L1114 214 Z" fill="#5d826e" stroke="#0f2c22" stroke-width="2.6"/>' +
+    '<circle cx="1124" cy="190" r="7" fill="#e8c87a"/>';
+  let rivets = '';
+  for (const y of [300, 392, 484, 576, 656]) {
+    rivets += `<circle cx="1046" cy="${y}" r="5" fill="#2c2c34"/><circle cx="1044.5" cy="${y - 1.5}" r="1.8" fill="rgba(255,255,255,.55)"/>` +
+      `<circle cx="1202" cy="${y}" r="5" fill="#2c2c34"/><circle cx="1200.5" cy="${y - 1.5}" r="1.8" fill="rgba(255,255,255,.55)"/>`;
+  }
+  let keypadDots = '';
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) {
+    keypadDots += `<circle cx="${1052 + c * 17}" cy="${452 + r * 17}" r="5.4" fill="#e8c87a" stroke="#7a5a1e" stroke-width="1.2"/>`;
+  }
+  return `<g class="layer" data-depth="8">
+    <!-- dawn garden behind the gate -->
+    <g id="dawnGarden">
+      <path d="M1018 700 L1018 330 Q1124 196 1230 330 L1230 700 Z" fill="url(#dawnGrad)"/>
+      <circle cx="1124" cy="560" r="58" fill="#fff6d8"/>
+      <circle cx="1124" cy="560" r="96" fill="url(#sunGlow)"/>
+      <path d="M1018 700 Q1080 606 1140 648 Q1196 606 1230 652 L1230 700 Z" fill="#3d7a4a"/>
+      <path d="M1018 700 Q1100 640 1230 686 L1230 700 Z" fill="#2e5f3a"/>
+      <path d="M1064 372 q10 -9 20 0 q10 -9 20 0" fill="none" stroke="#5a4632" stroke-width="3.4" stroke-linecap="round"/>
+      <path d="M1148 330 q8 -7 16 0 q8 -7 16 0" fill="none" stroke="#5a4632" stroke-width="3" stroke-linecap="round"/>
+      ${leafCluster(rand, 1052, 690, 90, 7, 62)}
+      ${leafCluster(rand, 1206, 692, 80, 6, 56)}
+    </g>
+    <!-- stone arch -->
+    <path d="M982 706 L982 336 Q1124 158 1266 336 L1266 706 L1230 706 L1230 340 Q1124 202 1018 340 L1018 706 Z" fill="url(#stoneGrad)" stroke="#0f2c22" stroke-width="3"/>
+    ${stones}
+    ${leafCluster(rand, 1006, 300, 90, 8, 66)}
+    ${leafCluster(rand, 1246, 420, 70, 7, 60)}
+    <!-- door leaf -->
+    <g data-hotspot="door" tabindex="0" role="button" aria-label="Stone garden gate" class="hotspot">
+      <rect class="hs-hit" x="1006" y="196" width="252" height="514"/>
+      <ellipse class="hs-glow" cx="1124" cy="470" rx="126" ry="252" fill="url(#hsGlow)"/>
+      <g id="doorLeaf">
+        <path d="M1022 700 L1022 336 Q1124 212 1226 336 L1226 700 Z" fill="url(#doorGrad)" stroke="#241608" stroke-width="4"/>
+        <path d="M1052 700 L1052 352 Q1124 256 1196 352 L1196 700" fill="none" stroke="rgba(0,0,0,.4)" stroke-width="4"/>
+        <path d="M1082 700 L1082 372 Q1124 306 1166 372 L1166 700" fill="none" stroke="rgba(255,220,160,.14)" stroke-width="3"/>
+        <rect x="1022" y="420" width="204" height="17" fill="#33333c"/>
+        <rect x="1022" y="606" width="204" height="17" fill="#33333c"/>
+        ${rivets}
+        <circle cx="1124" cy="330" r="34" fill="none" stroke="#c9a24d" stroke-width="4"/>
+        <path d="M1104 338 Q1124 306 1144 338 Q1124 326 1104 338Z" fill="#e8c87a"/>
+        <circle cx="1178" cy="516" r="21" fill="none" stroke="url(#brassGrad)" stroke-width="7"/>
+        <circle cx="1178" cy="492" r="9" fill="#8a6a2a"/>
+      </g>
+    </g>
+    <!-- irrigation bolt bar -->
+    <g id="boltBar">
+      <rect x="996" y="462" width="256" height="26" rx="8" fill="url(#steelGrad)" stroke="#14141c" stroke-width="3"/>
+      <rect x="996" y="462" width="256" height="8" rx="4" fill="rgba(255,255,255,.4)"/>
+      <circle cx="1016" cy="475" r="6" fill="#2c2c34"/><circle cx="1232" cy="475" r="6" fill="#2c2c34"/>
+    </g>
+    <g id="boltPipe" pointer-events="none">
+      <path d="M1002 488 V404 q0 -16 -16 -16 h-6" fill="none" stroke="#7a5a1e" stroke-width="9"/>
+      <circle id="boltValve" cx="972" cy="372" r="16" fill="none" stroke="#c96a4a" stroke-width="6"/>
+      <line x1="959" y1="372" x2="985" y2="372" stroke="#c96a4a" stroke-width="5"/>
+      <line x1="972" y1="359" x2="972" y2="385" stroke="#c96a4a" stroke-width="5"/>
+    </g>
+    <!-- keypad panel -->
+    <g id="keypadPanel" data-hotspot="keypad" tabindex="0" role="button" aria-label="Gate keypad" class="hotspot">
+      <rect class="hs-hit" x="1018" y="402" width="92" height="126"/>
+      <ellipse class="hs-glow" cx="1064" cy="465" rx="54" ry="68" fill="url(#hsGlow)"/>
+      <rect x="1030" y="408" width="68" height="112" rx="11" fill="#14261f" stroke="#c9a24d" stroke-width="2.6"/>
+      <circle id="keypadLight" cx="1064" cy="426" r="7" fill="#ff7a5c"/>
+      ${keypadDots}
+    </g>
+    <!-- deadbolt plate -->
+    <g id="deadPanel" data-hotspot="deadbolt" tabindex="0" role="button" aria-label="Deadbolt" class="hotspot">
+      <rect class="hs-hit" x="1140" y="536" width="96" height="96"/>
+      <ellipse class="hs-glow" cx="1188" cy="584" rx="54" ry="54" fill="url(#hsGlow)"/>
+      <rect x="1158" y="552" width="60" height="64" rx="11" fill="#1d2b26" stroke="#c9a24d" stroke-width="2.6"/>
+      <circle cx="1188" cy="578" r="11" fill="#0a0f0d" stroke="#e8c87a" stroke-width="2.4"/>
+      <path d="M1183 584 h10 l3 17 h-16 Z" fill="#0a0f0d"/>
+      <circle id="deadLight" cx="1188" cy="632" r="6" fill="#ff7a5c" transform="translate(0 -26)"/>
+    </g>
+  </g>`;
+}
+
+function foreground(rand) {
+  return `<g class="layer fg" data-depth="13">
+    ${vine(rand, 96, -6, 300, 0)}${vine(rand, 512, -6, 210, 1.7)}
+    ${vine(rand, 906, -6, 250, 3.1)}${vine(rand, 1252, -6, 330, 0.9)}
+    ${lantern(238, 26, 118, 0.82)}${lantern(404, 60, 150, 1)}${lantern(706, 30, 128, 0.86)}${lantern(918, 84, 158, 0.94)}
+    <!-- monstera, front left -->
+    <g class="sway">
+      ${leaf(40, 806, 270, -38, '#17402b')}${leaf(96, 810, 300, -16, '#1d4d33')}
+      ${leaf(150, 806, 252, 8, '#256040')}${leaf(196, 812, 196, 30, '#1a4230')}
+      ${leaf(70, 812, 190, -58, '#2a6b45')}
+    </g>
+    <g class="sway slow">
+      ${leaf(1246, 810, 210, 34, '#17402b')}${leaf(1196, 812, 168, 12, '#1d4d33')}
+    </g>
+    ${fern(238, 800, 168, -18)}${fern(1024, 802, 140, 16, '#256040')}
+    ${fireflies(rand)}
+  </g>`;
+}
+
+const DEFS = `<defs>
+  <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#10233f"/><stop offset=".45" stop-color="#14384a"/>
+    <stop offset=".78" stop-color="#17473e"/><stop offset="1" stop-color="#12362c"/>
+  </linearGradient>
+  <linearGradient id="wallGrad" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#1f5340"/><stop offset="1" stop-color="#143a2c"/>
+  </linearGradient>
+  <linearGradient id="chartGrad" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#16283f"/><stop offset="1" stop-color="#0e1e30"/>
+  </linearGradient>
+  <linearGradient id="woodGrad" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#6e4a2a"/><stop offset=".5" stop-color="#8a5f36"/><stop offset="1" stop-color="#5d3d22"/>
+  </linearGradient>
+  <linearGradient id="woodDark" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#4e3319"/><stop offset=".5" stop-color="#654325"/><stop offset="1" stop-color="#422b15"/>
+  </linearGradient>
+  <linearGradient id="doorGrad" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#5d3d22"/><stop offset=".45" stop-color="#7d5630"/>
+    <stop offset=".78" stop-color="#6e4a2a"/><stop offset="1" stop-color="#4e3319"/>
+  </linearGradient>
+  <linearGradient id="brassGrad" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#f2d98c"/><stop offset=".45" stop-color="#c9a24d"/><stop offset="1" stop-color="#8a6a2a"/>
+  </linearGradient>
+  <linearGradient id="steelGrad" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#aebfd0"/><stop offset=".5" stop-color="#6e8296"/><stop offset="1" stop-color="#46586a"/>
+  </linearGradient>
+  <linearGradient id="stoneGrad" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#4a6b5e"/><stop offset="1" stop-color="#2c4a3e"/>
+  </linearGradient>
+  <linearGradient id="terraGrad" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#b96a42"/><stop offset="1" stop-color="#8a4a2a"/>
+  </linearGradient>
+  <linearGradient id="waterGrad" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#3a87a8"/><stop offset="1" stop-color="#1a4c66"/>
+  </linearGradient>
+  <linearGradient id="dawnGrad" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#ffe3a8"/><stop offset=".55" stop-color="#ffca7a"/><stop offset="1" stop-color="#f2a65e"/>
+  </linearGradient>
+  <radialGradient id="moonGrad" cx=".4" cy=".38" r=".85">
+    <stop offset="0" stop-color="#fdf6e0"/><stop offset=".75" stop-color="#e8dfc2"/><stop offset="1" stop-color="#c9bd9a"/>
+  </radialGradient>
+  <radialGradient id="moonGlow"><stop offset="0" stop-color="rgba(240,240,210,.5)"/><stop offset="1" stop-color="rgba(240,240,210,0)"/></radialGradient>
+  <radialGradient id="lampGlow"><stop offset="0" stop-color="rgba(255,205,110,.55)"/><stop offset=".55" stop-color="rgba(255,180,80,.18)"/><stop offset="1" stop-color="rgba(255,180,80,0)"/></radialGradient>
+  <radialGradient id="lanternGlass" cx=".5" cy=".42" r=".8">
+    <stop offset="0" stop-color="#fff0bc"/><stop offset=".6" stop-color="#ffc96e"/><stop offset="1" stop-color="#e89a3c"/>
+  </radialGradient>
+  <radialGradient id="sunGrad" cx=".42" cy=".4" r=".85">
+    <stop offset="0" stop-color="#fff6d8"/><stop offset=".65" stop-color="#ffd97a"/><stop offset="1" stop-color="#e89a3c"/>
+  </radialGradient>
+  <radialGradient id="sunGlow"><stop offset="0" stop-color="rgba(255,217,122,.65)"/><stop offset="1" stop-color="rgba(255,217,122,0)"/></radialGradient>
+  <radialGradient id="orreryGlow"><stop offset="0" stop-color="rgba(255,220,150,.20)"/><stop offset="1" stop-color="rgba(255,220,150,0)"/></radialGradient>
+  <radialGradient id="flyGlow"><stop offset="0" stop-color="rgba(255,233,138,.8)"/><stop offset="1" stop-color="rgba(255,233,138,0)"/></radialGradient>
+  <radialGradient id="hsGlow"><stop offset="0" stop-color="rgba(255,233,170,.34)"/><stop offset=".7" stop-color="rgba(255,233,170,.12)"/><stop offset="1" stop-color="rgba(255,233,170,0)"/></radialGradient>
+  <radialGradient id="mistGrad"><stop offset="0" stop-color="rgba(205,240,225,.20)"/><stop offset="1" stop-color="rgba(205,240,225,0)"/></radialGradient>
+</defs>`;
+
 export function buildScene() {
   const rand = rng(20261222);
-  const { stars, rain } = rainAndStars(rand);
-  const shelfRows = [
-    bookRow(rand, 352, 238, 228, { 3: '2', 9: '7' }),
-    bookRow(rand, 352, 336, 228, { 5: '4', 11: '1' }),
-    bookRow(rand, 352, 434, 228),
-    bookRow(rand, 352, 532, 228),
-  ];
-  let floorBoards = '';
-  for (let i = 0; i < 9; i++) {
-    const y = 566 + i * 19;
-    floorBoards += `<line x1="0" y1="${y}" x2="1280" y2="${y}" stroke="rgba(0,0,0,.28)" stroke-width="2"/>`;
-  }
-  for (let i = 0; i < 14; i++) {
-    const x = i * 98 - 30;
-    floorBoards += `<line x1="${x}" y1="556" x2="${x - 46}" y2="720" stroke="rgba(0,0,0,.2)" stroke-width="2"/>`;
-  }
-
-  return `
-<svg viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" role="img"
-     aria-label="A moonlit archive room: arched window, tall bookshelf, desk with a brass lamp, a safe, a sleeping cat and a heavy locked door.">
-  <defs>
-    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#17505e"/><stop offset=".55" stop-color="#0f3d4a"/>
-      <stop offset="1" stop-color="#0a2e3a"/>
-    </linearGradient>
-    <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#5a4030"/><stop offset="1" stop-color="#33231a"/>
-    </linearGradient>
-    <linearGradient id="nightSky" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#0a1e3e"/><stop offset=".7" stop-color="#16355e"/>
-      <stop offset="1" stop-color="#1d4470"/>
-    </linearGradient>
-    <radialGradient id="lampHalo" cx=".5" cy=".5" r=".5">
-      <stop offset="0" stop-color="#ffd97a" stop-opacity=".85"/>
-      <stop offset=".45" stop-color="#ffb85c" stop-opacity=".34"/>
-      <stop offset="1" stop-color="#ffb85c" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="lampCone" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ffdf9a" stop-opacity=".4"/>
-      <stop offset="1" stop-color="#ffdf9a" stop-opacity="0"/>
-    </linearGradient>
-    <radialGradient id="moonGlow" cx=".5" cy=".5" r=".5">
-      <stop offset="0" stop-color="#eaf2ff" stop-opacity=".8"/>
-      <stop offset="1" stop-color="#eaf2ff" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="woodDark" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#6b4a2f"/><stop offset="1" stop-color="#45301e"/>
-    </linearGradient>
-    <linearGradient id="doorWood" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#5d3f27"/><stop offset=".5" stop-color="#75522f"/>
-      <stop offset="1" stop-color="#4c331e"/>
-    </linearGradient>
-    <linearGradient id="brass" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#e8c87a"/><stop offset="1" stop-color="#9a742f"/>
-    </linearGradient>
-    <linearGradient id="dawn" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#fff3cf"/><stop offset=".55" stop-color="#ffd9a0" stop-opacity=".75"/>
-      <stop offset="1" stop-color="#ffb37a" stop-opacity="0"/>
-    </linearGradient>
-    <radialGradient id="vignette" cx=".5" cy=".44" r=".78">
-      <stop offset=".58" stop-color="#000" stop-opacity="0"/>
-      <stop offset="1" stop-color="#000" stop-opacity=".46"/>
-    </radialGradient>
-    <clipPath id="windowClip">
-      <path d="M92 452 L92 196 Q92 92 184 92 Q276 92 276 196 L276 452 Z"/>
-    </clipPath>
-  </defs>
-
-  <!-- walls & floor -->
-  <rect x="0" y="0" width="1280" height="560" fill="url(#wall)"/>
-  <rect x="0" y="0" width="1280" height="26" fill="rgba(0,0,0,.32)"/>
-  ${[0, 1, 2, 3, 4, 5].map(i => `<rect x="${36 + i * 212}" y="44" width="168" height="430" rx="6" fill="none" stroke="rgba(255,255,255,.055)" stroke-width="3"/>`).join('')}
-  <rect x="0" y="516" width="1280" height="44" fill="#0b2c36"/>
-  <rect x="0" y="516" width="1280" height="5" fill="rgba(232,200,122,.28)"/>
-  <rect x="0" y="556" width="1280" height="164" fill="url(#floor)"/>
-  ${floorBoards}
-  <ellipse cx="640" cy="648" rx="430" ry="62" fill="#5d2f35"/>
-  <ellipse cx="640" cy="648" rx="392" ry="52" fill="none" stroke="#c9a254" stroke-width="3" stroke-dasharray="10 7" opacity=".65"/>
-  <ellipse cx="640" cy="648" rx="330" ry="40" fill="#6b3940"/>
-  <ellipse cx="640" cy="648" rx="330" ry="40" fill="none" stroke="rgba(232,200,122,.4)" stroke-width="2"/>
-
-  <!-- arched window, moon, rain -->
-  <g>
-    <path d="M80 464 L80 196 Q80 80 184 80 Q288 80 288 196 L288 464 Z" fill="#3a2a1a"/>
-    <g clip-path="url(#windowClip)">
-      <rect x="80" y="80" width="208" height="384" fill="url(#nightSky)"/>
-      ${stars}
-      <circle cx="222" cy="158" r="74" fill="url(#moonGlow)"/>
-      <circle cx="222" cy="158" r="34" fill="#f4ecd2"/>
-      <circle cx="210" cy="148" r="7" fill="#ddd2ae"/><circle cx="234" cy="170" r="5" fill="#e2d6b4"/>
-      <circle cx="226" cy="140" r="4" fill="#e2d6b4"/>
-      <path d="M80 452 L128 392 L168 428 L214 380 L252 420 L288 392 L288 464 L80 464 Z" fill="#0a2036" opacity=".9"/>
-      ${rain}
-      <polygon points="96,452 196,120 238,120 150,452" fill="rgba(220,240,255,.07)"/>
-    </g>
-    <path d="M92 452 L92 196 Q92 92 184 92 Q276 92 276 196 L276 452" fill="none" stroke="#57402a" stroke-width="7"/>
-    <line x1="184" y1="92" x2="184" y2="452" stroke="#57402a" stroke-width="6"/>
-    <line x1="92" y1="272" x2="276" y2="272" stroke="#57402a" stroke-width="6"/>
-    <line x1="92" y1="366" x2="276" y2="366" stroke="#57402a" stroke-width="5"/>
-    <rect x="66" y="458" width="236" height="14" rx="4" fill="#4a3520"/>
-    <path d="M66 96 Q44 280 62 470 L96 470 Q82 280 96 110 Z" fill="#274b57"/>
-    <path d="M302 96 Q324 280 306 470 L272 470 Q286 280 272 110 Z" fill="#274b57"/>
-    <path d="M66 96 Q44 280 62 470" fill="none" stroke="rgba(232,200,122,.5)" stroke-width="3"/>
-    <path d="M302 96 Q324 280 306 470" fill="none" stroke="rgba(232,200,122,.5)" stroke-width="3"/>
-    <polygon points="92,452 276,452 430,640 180,640" fill="rgba(190,220,255,.055)"/>
-  </g>
-
-  <!-- framed star chart -->
-  <g>
-    <rect x="640" y="86" width="128" height="96" rx="4" fill="#2c1e10"/>
-    <rect x="648" y="94" width="112" height="80" fill="#12283e"/>
-    <circle cx="704" cy="134" r="26" fill="none" stroke="#c9a254" stroke-width="1.6"/>
-    <circle cx="704" cy="134" r="15" fill="none" stroke="#7fa8c9" stroke-width="1.2"/>
-    <path d="M664 160 L688 128 L712 142 L736 112" fill="none" stroke="#e8c87a" stroke-width="1.6"/>
-    ${[[664, 160], [688, 128], [712, 142], [736, 112], [676, 108], [728, 158]].map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="2.6" fill="#ffe9b8"/>`).join('')}
-  </g>
-
-  <!-- wall clock, stopped at 11:47 -->
-  <g id="clockArt">
-    <circle cx="838" cy="150" r="56" fill="#3a2a1a"/>
-    <circle cx="838" cy="150" r="48" fill="#f1e4c4"/>
-    <circle cx="838" cy="150" r="48" fill="none" stroke="#c9a254" stroke-width="3"/>
-    ${Array.from({ length: 12 }, (_, i) => {
-      const a = i * Math.PI / 6, x1 = 838 + Math.sin(a) * 40, y1 = 150 - Math.cos(a) * 40;
-      const x2 = 838 + Math.sin(a) * 45, y2 = 150 - Math.cos(a) * 45;
-      return `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#5a4632" stroke-width="${i % 3 === 0 ? 3.4 : 1.8}"/>`;
-    }).join('')}
-    <text x="838" y="122" text-anchor="middle" font-family="Georgia,serif" font-size="15" fill="#5a4632">XII</text>
-    <line x1="838" y1="150" x2="830" y2="122" stroke="#33241a" stroke-width="6" stroke-linecap="round"/>
-    <line x1="838" y1="150" x2="866" y2="172" stroke="#33241a" stroke-width="4.4" stroke-linecap="round"/>
-    <g transform="translate(838 150)"><g class="second-hand">
-      <line x1="0" y1="10" x2="0" y2="-40" stroke="#b04a3a" stroke-width="2"/>
-    </g></g>
-    <circle cx="838" cy="150" r="5" fill="url(#brass)"/>
-    <path d="M812 196 Q838 214 864 196 L858 232 Q838 244 818 232 Z" fill="#3a2a1a"/>
-    <circle cx="838" cy="226" r="10" fill="url(#brass)"/>
-  </g>
-
-  <!-- bookshelf -->
-  <g id="shelfArt">
-    <rect x="336" y="108" width="262" height="452" rx="6" fill="#2e2013"/>
-    <rect x="346" y="118" width="242" height="432" fill="#1d1409"/>
-    ${shelfRows.map((row, i) => `${row}<rect x="346" y="${238 + i * 98}" width="242" height="10" fill="url(#woodDark)"/>`).join('')}
-    <rect x="336" y="108" width="262" height="16" rx="5" fill="#4a3520"/>
-    <circle cx="467" cy="100" r="13" fill="url(#brass)"/>
-    <path d="M467 87 L467 74 M456 80 L478 80" stroke="#c9a254" stroke-width="3"/>
-    <g opacity=".92">
-      <rect x="512" y="452" width="52" height="66" rx="4" fill="#274b57" transform="rotate(4 538 485)"/>
-      <circle cx="538" cy="478" r="14" fill="none" stroke="#e8c87a" stroke-width="2"/>
-      <path d="M530 492 L538 466 L546 492" fill="none" stroke="#e8c87a" stroke-width="2"/>
-    </g>
-  </g>
-
-  <!-- desk, lamp, papers, drawer -->
-  <g id="deskArt">
-    <ellipse cx="500" cy="612" rx="250" ry="20" fill="rgba(0,0,0,.4)"/>
-    <rect x="286" y="486" width="430" height="20" rx="5" fill="url(#woodDark)"/>
-    <rect x="286" y="486" width="430" height="6" rx="3" fill="rgba(255,230,180,.22)"/>
-    <rect x="306" y="506" width="150" height="96" fill="#3d2a19"/>
-    <g id="drawerFront">
-      <rect x="316" y="516" width="130" height="52" rx="5" fill="#54391f" stroke="#2c1e10" stroke-width="2"/>
-      <rect x="326" y="525" width="110" height="34" rx="4" fill="none" stroke="rgba(232,200,122,.4)" stroke-width="2"/>
-      <circle cx="381" cy="542" r="7" fill="url(#brass)"/>
-    </g>
-    <rect x="316" y="576" width="130" height="18" rx="4" fill="#33241a"/>
-    <rect x="668" y="506" width="26" height="100" fill="#33241a"/>
-    <rect x="306" y="600" width="150" height="10" fill="#241812"/>
-    <!-- papers -->
-    <g id="papersArt">
-      <rect x="348" y="452" width="118" height="40" rx="3" fill="#e9dcbc" transform="rotate(-4 407 472)"/>
-      <rect x="362" y="446" width="118" height="40" rx="3" fill="#f4ecd2" transform="rotate(3 421 466)"/>
-      ${[0, 1, 2, 3].map(i => `<line x1="376" y1="${456 + i * 8}" x2="${448 - i * 14}" y2="${458 + i * 8}" stroke="#8a7a5c" stroke-width="2.4" stroke-linecap="round"/>`).join('')}
-      <circle cx="462" cy="478" r="9" fill="none" stroke="#b04a3a" stroke-width="2.4" opacity=".8"/>
-      <g id="openerOnDesk">
-        <path d="M486 484 L534 462 L540 468 L498 490 Q488 492 486 484Z" fill="url(#brass)"/>
-        <circle cx="492" cy="486" r="4" fill="#6b4f22"/>
-      </g>
-    </g>
-    <!-- inkwell, quill, teacup, globe -->
-    <rect x="556" y="466" width="26" height="20" rx="4" fill="#12283e"/>
-    <path d="M570 468 Q596 430 612 434 Q600 462 576 472Z" fill="#e9e2d2"/>
-    <path d="M570 468 Q592 448 608 438" fill="none" stroke="#b8ac92" stroke-width="2"/>
-    <g>
-      <ellipse cx="330" cy="484" rx="20" ry="5" fill="#d8cbb0"/>
-      <path d="M314 466 L346 466 L342 484 L318 484Z" fill="#e8eef2"/>
-      <path d="M346 470 Q358 472 346 480" fill="none" stroke="#e8eef2" stroke-width="3.4"/>
-      <path d="M324 458 Q320 448 325 440 M336 458 Q332 448 337 440" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="2.4" stroke-linecap="round"/>
-    </g>
-    <g>
-      <circle cx="640" cy="452" r="27" fill="#2e6b7a"/>
-      <path d="M622 438 Q640 428 652 442 Q644 456 626 452Z M632 468 Q648 462 656 472 Q644 482 634 476Z" fill="#c9b078"/>
-      <path d="M613 452 A27 27 0 0 1 667 452" fill="none" stroke="#c9a254" stroke-width="3"/>
-      <rect x="634" y="478" width="12" height="9" fill="#6b4a2f"/>
-    </g>
-    <!-- brass lamp -->
-    <polygon class="lamp-glow" points="668,398 756,398 812,560 612,560" fill="url(#lampCone)"/>
-    <circle class="lamp-glow" cx="712" cy="412" r="118" fill="url(#lampHalo)"/>
-    <ellipse cx="712" cy="490" rx="34" ry="8" fill="#6b4f22"/>
-    <path d="M712 488 Q700 446 712 420" fill="none" stroke="url(#brass)" stroke-width="7" stroke-linecap="round"/>
-    <path d="M676 420 L748 420 L730 376 L694 376Z" fill="#1f5a4a"/>
-    <path d="M676 420 L748 420 L744 408 L680 408Z" fill="#ffd97a" opacity=".9"/>
-    <ellipse cx="712" cy="421" rx="36" ry="6" fill="#ffe9a8"/>
-  </g>
-
-  <!-- plant with watering chart -->
-  <g id="plantArt">
-    <ellipse cx="176" cy="632" rx="72" ry="13" fill="rgba(0,0,0,.42)"/>
-    <path d="M138 556 L214 556 L202 628 L150 628Z" fill="#9a5138"/>
-    <rect x="132" y="544" width="88" height="18" rx="5" fill="#b06040"/>
-    <path d="M176 548 Q150 496 108 478 Q150 470 170 512 Q168 462 140 428 Q178 448 180 504 Q196 452 232 434 Q214 486 190 516 Q224 492 252 500 Q218 532 186 540Z" fill="#2f6b4a"/>
-    <path d="M176 548 Q160 500 128 484 M180 520 Q196 478 224 452 M182 536 Q212 514 238 508" fill="none" stroke="#57a06e" stroke-width="3.4" stroke-linecap="round"/>
-    <g transform="rotate(-5 176 592)">
-      <rect x="146" y="570" width="62" height="44" rx="4" fill="#f1e4c4"/>
-      <text x="177" y="584" text-anchor="middle" font-family="Georgia,serif" font-size="9.5" fill="#5a4632">WATERING</text>
-      <text x="177" y="598" text-anchor="middle" font-family="Georgia,serif" font-size="11.5" font-weight="bold" fill="#274b57">M3 · W1 · F4</text>
-      <text x="177" y="610" text-anchor="middle" font-family="Georgia,serif" font-size="8.5" fill="#8a7a5c">cups, no more</text>
-    </g>
-  </g>
-
-  <!-- safe -->
-  <g id="safeArt">
-    <ellipse cx="782" cy="612" rx="86" ry="14" fill="rgba(0,0,0,.45)"/>
-    <rect x="712" y="438" width="140" height="168" rx="12" fill="#22333c"/>
-    <rect x="712" y="438" width="140" height="168" rx="12" fill="none" stroke="#42565f" stroke-width="3"/>
-    <rect x="726" y="452" width="112" height="140" rx="9" fill="#101d24"/>
-    <g id="safeContents" opacity="0">
-      <rect x="734" y="520" width="96" height="8" fill="#2c3e47"/>
-      <circle cx="756" cy="498" r="13" fill="none" stroke="#e8c87a" stroke-width="5"/>
-      <line x1="766" y1="508" x2="792" y2="520" stroke="#e8c87a" stroke-width="6" stroke-linecap="round"/>
-      <line x1="784" y1="512" x2="784" y2="524" stroke="#e8c87a" stroke-width="5"/>
-      <rect x="800" y="486" width="16" height="34" rx="5" fill="#cfe8e2"/>
-      <rect x="800" y="486" width="16" height="9" fill="#9a742f"/><rect x="800" y="511" width="16" height="9" fill="#9a742f"/>
-      <path d="M808 495 L808 511" stroke="#ff9a5c" stroke-width="3"/>
-    </g>
-    <g id="safeDoor">
-      <rect x="726" y="452" width="112" height="140" rx="9" fill="#2b404b"/>
-      <rect x="726" y="452" width="112" height="140" rx="9" fill="none" stroke="#546b75" stroke-width="2.4"/>
-      <circle cx="782" cy="508" r="34" fill="#18262e" stroke="url(#brass)" stroke-width="5"/>
-      ${Array.from({ length: 10 }, (_, i) => {
-        const a = i * Math.PI / 5;
-        return `<text x="${(782 + Math.sin(a) * 25).toFixed(1)}" y="${(512 - Math.cos(a) * 25).toFixed(1)}" text-anchor="middle" font-size="11" font-family="Georgia,serif" fill="#cfe0d8">${i}</text>`;
-      }).join('')}
-      <circle cx="782" cy="508" r="9" fill="url(#brass)"/>
-      <path d="M782 508 L782 482" stroke="#ffe9b8" stroke-width="3.4" stroke-linecap="round"/>
-      <rect x="768" y="556" width="28" height="10" rx="5" fill="url(#brass)"/>
-      <circle cx="740" cy="466" r="4" fill="#546b75"/><circle cx="824" cy="466" r="4" fill="#546b75"/>
-      <circle cx="740" cy="578" r="4" fill="#546b75"/><circle cx="824" cy="578" r="4" fill="#546b75"/>
-    </g>
-    <rect x="712" y="414" width="140" height="20" rx="10" fill="rgba(6,22,28,.78)"/><text x="782" y="429" text-anchor="middle" font-family="Georgia,serif" font-size="12.5" letter-spacing="3" fill="#cfe0d8">ARCHIVE SAFE</text>
-  </g>
-
-  <!-- sleeping cat on the rug -->
-  <g id="catArt" transform="translate(498 604)">
-    <ellipse cx="0" cy="26" rx="86" ry="14" fill="rgba(0,0,0,.35)"/>
-    <g class="cat-body">
-      <path d="M-72 18 Q-78 -22 -30 -32 Q34 -42 66 -14 Q84 4 70 20 Q30 34 -30 30 Q-64 28 -72 18Z" fill="#3d3a4a"/>
-      <path d="M-58 -8 Q-30 -24 8 -24 M-62 6 Q-24 -10 30 -10" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="5" stroke-linecap="round"/>
-      <circle cx="58" cy="-12" r="27" fill="#454256"/>
-      <path d="M40 -32 L44 -52 L58 -38Z M66 -38 L80 -52 L82 -30Z" fill="#454256"/>
-      <path d="M45 -36 L47 -46 L54 -38Z M70 -39 L78 -47 L79 -34Z" fill="#c98a94"/>
-      <path d="M46 -12 Q52 -8 58 -12 M66 -12 Q72 -8 78 -12" fill="none" stroke="#191722" stroke-width="3" stroke-linecap="round"/>
-      <path d="M60 -2 Q63 1 66 -2" fill="none" stroke="#c98a94" stroke-width="2.6" stroke-linecap="round"/>
-      <ellipse cx="30" cy="24" rx="20" ry="8" fill="#35323f"/>
-      <path d="M18 22 L18 28 M30 21 L30 28 M42 22 L42 28" stroke="rgba(255,255,255,.2)" stroke-width="2"/>
-    </g>
-    <g transform="translate(-66 14)"><g class="cat-tail">
-      <path d="M0 0 Q-44 6 -58 -18" fill="none" stroke="#3d3a4a" stroke-width="13" stroke-linecap="round"/>
-      <path d="M-52 -12 Q-56 -16 -58 -18" fill="none" stroke="#e8e2d2" stroke-width="13" stroke-linecap="round"/>
-    </g></g>
-    <text x="96" y="-44" font-family="Georgia,serif" font-style="italic" font-size="19" fill="rgba(220,235,255,.75)">z</text>
-    <text x="110" y="-62" font-family="Georgia,serif" font-style="italic" font-size="25" fill="rgba(220,235,255,.55)">z</text>
-    <text x="128" y="-86" font-family="Georgia,serif" font-style="italic" font-size="32" fill="rgba(220,235,255,.38)">z</text>
-  </g>
-
-  <!-- fuse box -->
-  <g id="fuseArt">
-    <rect x="884" y="252" width="66" height="104" rx="8" fill="#31424c"/>
-    <rect x="884" y="252" width="66" height="104" rx="8" fill="none" stroke="#5a707c" stroke-width="2.4"/>
-    <text x="917" y="272" text-anchor="middle" font-size="10.5" letter-spacing="1.6" fill="#cfe0d8">FUSE</text>
-    <rect x="902" y="282" width="30" height="46" rx="6" fill="#101d24"/>
-    <g id="fuseInserted" opacity="0">
-      <rect x="908" y="288" width="18" height="34" rx="5" fill="#cfe8e2"/>
-      <rect x="908" y="288" width="18" height="8" fill="#9a742f"/><rect x="908" y="314" width="18" height="8" fill="#9a742f"/>
-      <path d="M917 296 L917 314" stroke="#ffb85c" stroke-width="3"/>
-    </g>
-    <circle id="boltLight" cx="917" cy="342" r="6" fill="#ff7a5c"/>
-    <path d="M884 300 Q862 330 866 380" fill="none" stroke="#1c2b33" stroke-width="6"/>
-  </g>
-
-  <!-- the door and its three locks -->
-  <g id="doorArt">
-    <polygon id="dawnSpill" points="972,150 1188,150 1280,720 760,720" fill="url(#dawn)"/>
-    <rect x="958" y="128" width="232" height="520" rx="8" fill="#2c1e10"/>
-    <rect x="968" y="138" width="212" height="500" fill="#160f08"/>
-    <g id="dawnDoor">
-      <rect x="968" y="138" width="212" height="500" fill="#ffe9bb"/>
-      <rect x="968" y="138" width="212" height="500" fill="url(#dawn)"/>
-      <circle cx="1074" cy="470" r="86" fill="#fff6d8" opacity=".85"/>
-      <circle cx="1074" cy="470" r="46" fill="#fffdf2"/>
-      <path d="M968 560 Q1030 500 1090 548 Q1140 512 1180 544 L1180 638 L968 638Z" fill="#c97e4a" opacity=".8"/>
-      <path d="M968 600 Q1050 548 1180 596 L1180 638 L968 638Z" fill="#8a5636"/>
-      <path d="M1018 300 q10 -9 20 0 q10 -9 20 0 M1096 252 q8 -7 16 0 q8 -7 16 0" fill="none" stroke="#7a4a2a" stroke-width="3" stroke-linecap="round"/>
-    </g>
-    <g id="doorLeaf">
-      <rect x="972" y="142" width="204" height="496" rx="5" fill="url(#doorWood)"/>
-      ${[0, 1, 2].map(i => `<rect x="996" y="${176 + i * 142}" width="156" height="112" rx="7" fill="none" stroke="rgba(0,0,0,.42)" stroke-width="5"/>
-        <rect x="1004" y="${184 + i * 142}" width="140" height="96" rx="6" fill="rgba(255,225,170,.06)"/>`).join('')}
-      <circle cx="1074" cy="226" r="34" fill="none" stroke="rgba(232,200,122,.65)" stroke-width="3"/>
-      <path d="M1052 244 Q1074 206 1096 244 Q1074 232 1052 244Z" fill="rgba(232,200,122,.5)"/>
-      <rect id="boltBar" x="972" y="330" width="204" height="17" fill="#546b75"/>
-      <rect x="972" y="330" width="204" height="5" fill="rgba(255,255,255,.28)"/>
-      <circle cx="1140" cy="406" r="17" fill="url(#brass)"/>
-      <circle cx="1140" cy="406" r="8" fill="#6b4f22"/>
-      <g id="deadbolt">
-        <rect x="1112" y="448" width="46" height="34" rx="7" fill="#31424c" stroke="#c9a254" stroke-width="2.4"/>
-        <circle cx="1135" cy="461" r="7" fill="#0d1a20"/>
-        <rect x="1132" y="461" width="6" height="12" rx="3" fill="#0d1a20"/>
-      </g>
-      <circle id="deadLight" cx="1135" cy="494" r="6" fill="#ff7a5c"/>
-    </g>
-    <!-- keypad beside the door -->
-    <g id="keypadArt">
-      <rect x="894" y="392" width="54" height="84" rx="9" fill="#1c2b33" stroke="#546b75" stroke-width="2.4"/>
-      <rect x="902" y="401" width="38" height="17" rx="4" fill="#0a2e22"/>
-      <circle id="keypadLight" cx="921" cy="409" r="5" fill="#ff7a5c"/>
-      ${[0, 1, 2].map(r => [0, 1, 2].map(c =>
-        `<circle cx="${908 + c * 13}" cy="${432 + r * 14}" r="4.6" fill="url(#brass)"/>`).join('')).join('')}
-    </g>
-  </g>
-
-  ${dustMotes(rand)}
-  <rect x="0" y="0" width="1280" height="720" fill="url(#vignette)" pointer-events="none"/>
-
-  <!-- hotspots -->
-  ${hotspot('window', 'Examine the window', 78, 84, 212, 386)}
-  ${hotspot('plant', 'Examine the plant and its watering chart', 96, 420, 168, 216)}
-  ${hotspot('bookshelf', 'Examine the bookshelf', 338, 112, 258, 444)}
-  ${hotspot('papers', 'Examine the papers on the desk', 336, 436, 216, 62)}
-  ${hotspot('drawer', 'Try the desk drawer', 310, 510, 142, 66)}
-  ${hotspot('lamp', 'Examine the brass lamp', 660, 366, 104, 128)}
-  ${hotspot('clock', 'Examine the stopped clock', 776, 88, 124, 156)}
-  ${hotspot('safe', 'Examine the safe', 706, 430, 152, 182)}
-  ${hotspot('cat', 'Pet the sleeping cat', 496, 566, 252, 96)}
-  ${hotspot('fusebox', 'Examine the fuse box', 878, 246, 78, 116)}
-  ${hotspot('keypad', 'Use the door keypad', 888, 386, 66, 96)}
-  ${hotspot('door', 'Try the archive door', 968, 138, 214, 504)}
-</svg>`;
+  return `<svg id="sceneSvg" viewBox="0 0 1280 800" preserveAspectRatio="xMidYMid slice" role="group" aria-label="A Victorian glasshouse at night with a telescope, star chart, fountain, brass orrery, seed cabinet, labelled flower pots and a stone garden gate with three locks">
+    ${DEFS}
+    ${dome(rand)}
+    ${backWall(rand)}
+    ${floorAndMist(rand)}
+    ${telescopeAndChart(rand)}
+    ${orrery(rand)}
+    ${seedCabinet(rand)}
+    ${gardenGate(rand)}
+    ${fountain()}
+    ${labelledPots(rand)}
+    ${foreground(rand)}
+  </svg>`;
 }

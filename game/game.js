@@ -1,62 +1,46 @@
-// The Night Archivist — game logic.
-// Puzzle chain, all clues hidden in plain sight in the one room:
-//   papers (note + letter opener) -> stuck drawer (rota note)
-//   brass-banded books 2-7-4-1 -> door keypad (lock 1)
-//   watering chart Mon3 Wed1 Fri4 -> safe dial -> brass key + fuse
-//   fuse -> fuse box -> electric bolt (lock 2)
-//   brass key -> deadbolt (lock 3) -> open the door before dawn.
+// The Clockwork Conservatory — game logic.
+// Puzzle chain, all clues hidden in plain sight in the one glasshouse:
+//   fountain (star lens) -> telescope + star chart -> constellations
+//     Lyra 5, Cygnus 2, Aquila 8, Pegasus 3 -> gate keypad 5283 (lock 1)
+//   bloom labels Moonflower 4, Jasmine 7, Orchid 2 -> seed cabinet dial
+//     4-7-2 -> brass key + crank handle
+//   crank winds the orrery -> irrigation pipes wake -> bolt (lock 2)
+//   brass key -> deadbolt (lock 3) -> gate opens onto the dawn garden.
 
 import { buildScene } from './scene.js';
-import { ArchiveAudio } from './audio.js';
+import { ConservatoryAudio } from './audio.js';
 
-const KEYPAD_CODE = '2741';
-const SAFE_CODE = [3, 1, 4];
-
-const ITEMS = {
-  opener: {
-    name: 'Letter opener',
-    blurb: 'A brass letter opener, pleasingly heavy. Thin enough to coax a stuck drawer.',
-    icon: '<svg viewBox="0 0 48 48"><path d="M8 40 L36 12 L42 8 L40 16 L16 42 Q8 46 8 40Z" fill="#e8c87a"/><circle cx="13" cy="37" r="4" fill="#8a6a34"/></svg>',
-  },
-  key: {
-    name: 'Brass key',
-    blurb: 'A heavy brass key, teeth like a tiny skyline. It belongs to the deadbolt.',
-    icon: '<svg viewBox="0 0 48 48"><circle cx="16" cy="16" r="9" fill="none" stroke="#e8c87a" stroke-width="5"/><path d="M22 22 L40 40 M33 33 L40 33 M37 37 L43 37" stroke="#e8c87a" stroke-width="5" stroke-linecap="round"/></svg>',
-  },
-  fuse: {
-    name: 'Glass fuse',
-    blurb: 'A glass fuse, filament intact. The fuse box by the door is missing exactly this.',
-    icon: '<svg viewBox="0 0 48 48"><rect x="17" y="8" width="14" height="32" rx="5" fill="#cfe8e2"/><rect x="17" y="8" width="14" height="8" fill="#9a742f"/><rect x="17" y="32" width="14" height="8" fill="#9a742f"/><path d="M24 16 L24 32" stroke="#ff9a5c" stroke-width="3"/></svg>',
-  },
-  note: {
-    name: "Archivist's note",
-    blurb: '“Brass-banded volumes, left to right, keep the keypad’s counsel. The safe keeps the watering rota — Monday, Wednesday, Friday. Mind the cat.”',
-    icon: '<svg viewBox="0 0 48 48"><rect x="12" y="7" width="24" height="34" rx="3" fill="#f1e4c4"/><path d="M17 16 H31 M17 22 H31 M17 28 H26" stroke="#8a7a5c" stroke-width="2.6" stroke-linecap="round"/></svg>',
-  },
-};
-
-const freshState = () => ({
-  started: false, escaped: false,
-  readPapers: false, drawerOpen: false, sawBooks: false, sawChart: false,
-  keypadOpen: false, boltOpen: false, deadOpen: false, safeOpen: false,
-  inventory: [], hintsUsed: 0, hintStep: 0, catPets: 0,
-  startAt: null, elapsed: 0,
-});
-
-let state = freshState();
-const audio = new ArchiveAudio();
 const $ = (id) => document.getElementById(id);
 const sceneEl = $('scene');
-sceneEl.innerHTML = buildScene();
+const audio = new ConservatoryAudio();
 
-/* ---------------- examine panel & objective ---------------- */
+const KEYPAD_CODE = '5283';
+const DIAL_CODE = [4, 7, 2];
+
+const ITEMS = {
+  lens: { name: 'Star lens', icon: '◎', blurb: 'A polished brass-rimmed lens, fished from the fountain. It belongs on the telescope.' },
+  note: { name: 'Star chart', icon: '✦', blurb: 'The four watchers, in order: <b>Lyra · Cygnus · Aquila · Pegasus</b>. Count their bright stars.' },
+  key: { name: 'Brass key', icon: '⚷', blurb: 'Heavy, warm from the cabinet, cut like a leaf. The deadbolt will know it.' },
+  crank: { name: 'Crank handle', icon: '⚙', blurb: 'A squared socket and a wooden grip. Something in here wants winding.' },
+};
+
+let state;
+let timerId = null;
 let typeTimer = null;
+
+function freshState() {
+  return {
+    started: false, escaped: false, seconds: 0, hints: 0,
+    inventory: [], keypadOpen: false, boltOpen: false, deadOpen: false,
+    cabinetOpen: false, wound: false, sawChart: false, sawPots: false,
+  };
+}
+state = freshState();
+
+/* ---------------- examine panel + objective ---------------- */
+
 function examine(title, html) {
   $('examineTitle').textContent = title;
-  const panel = $('examine');
-  panel.classList.remove('flash');
-  void panel.offsetWidth;
-  panel.classList.add('flash');
   const el = $('examineText');
   clearInterval(typeTimer);
   const plain = html.replace(/<[^>]+>/g, '');
@@ -64,61 +48,67 @@ function examine(title, html) {
     el.innerHTML = html;
     return;
   }
+  // Gentle typewriter that keeps the <b> highlights at the end.
   let i = 0;
   el.textContent = '';
   typeTimer = setInterval(() => {
     i += 3;
+    el.textContent = plain.slice(0, i);
     if (i >= plain.length) { clearInterval(typeTimer); el.innerHTML = html; }
-    else el.textContent = plain.slice(0, i);
   }, 12);
 }
 
 function objective() {
-  const el = $('objective');
-  if (state.escaped) el.textContent = 'Dawn. You are out.';
-  else if (state.keypadOpen && state.boltOpen && state.deadOpen) el.textContent = 'All three locks are open. Push the door.';
-  else if (state.safeOpen && !state.boltOpen && !state.deadOpen) el.textContent = 'A brass key and a fuse. The fuse box and the deadbolt are waiting.';
-  else if (state.keypadOpen) el.textContent = 'Keypad open. Two locks to go — the safe holds what you need.';
-  else if (state.readPapers) el.textContent = 'Three locks: keypad, electric bolt, deadbolt. Follow the note.';
-  else el.textContent = 'Locked in. Start with the archivist’s desk.';
+  const left = [];
+  if (!state.keypadOpen) left.push('keypad');
+  if (!state.boltOpen) left.push('irrigation bolt');
+  if (!state.deadOpen) left.push('deadbolt');
+  let text;
+  if (state.escaped) text = 'Dawn. You are out.';
+  else if (!state.started) text = 'Find a way out before dawn.';
+  else if (left.length === 3) text = 'Three locks: keypad, irrigation bolt, deadbolt. Read the room.';
+  else if (left.length === 0) text = 'Every lock is open. Push the gate.';
+  else text = `${left.length === 2 ? 'Two locks' : 'One lock'} to go — the ${left.join(' and the ')}.`;
+  $('objective').textContent = text;
 }
 
 function refreshLocks() {
   $('lockKeypad').classList.toggle('open', state.keypadOpen);
   $('lockBolt').classList.toggle('open', state.boltOpen);
   $('lockDead').classList.toggle('open', state.deadOpen);
-  const paint = (id, open) => {
-    const el = document.getElementById(id);
-    if (el) el.setAttribute('fill', open ? '#5ce88a' : '#ff7a5c');
-  };
-  paint('keypadLight', state.keypadOpen);
-  paint('boltLight', state.boltOpen);
-  paint('deadLight', state.deadOpen);
-  const bar = document.getElementById('boltBar');
-  if (bar) bar.classList.toggle('retracted', state.boltOpen);
+  const svg = $('sceneSvg');
+  if (svg) {
+    svg.classList.toggle('keypad-open', state.keypadOpen);
+    svg.classList.toggle('bolt-open', state.boltOpen);
+    svg.classList.toggle('dead-open', state.deadOpen);
+    svg.classList.toggle('cabinet-open', state.cabinetOpen);
+    svg.classList.toggle('wound', state.wound);
+  }
   objective();
 }
 
 /* ---------------- inventory ---------------- */
+
 function renderInventory(popId = null) {
-  const slots = $('invSlots');
-  slots.innerHTML = '';
+  const wrap = $('invSlots');
+  wrap.innerHTML = '';
   for (let i = 0; i < 4; i++) {
     const id = state.inventory[i];
-    const slot = document.createElement('button');
-    slot.type = 'button';
-    slot.className = 'inv-slot' + (id ? ' filled' : '') + (id && id === popId ? ' pop' : '');
-    if (id) {
-      slot.innerHTML = `${ITEMS[id].icon}<span class="inv-name">${ITEMS[id].name}</span>`;
-      slot.setAttribute('aria-label', `Inspect ${ITEMS[id].name}`);
-      slot.addEventListener('click', () => useItem(id));
+    if (!id) {
+      const slot = document.createElement('div');
+      slot.className = 'inv-slot';
+      slot.textContent = 'empty';
+      wrap.appendChild(slot);
     } else {
-      slot.innerHTML = '<span class="inv-name">empty</span>';
-      slot.disabled = true;
-      slot.setAttribute('aria-hidden', 'true');
-      slot.tabIndex = -1;
+      const slot = document.createElement('button');
+      slot.type = 'button';
+      slot.className = 'inv-slot filled' + (id === popId ? ' pop' : '');
+      slot.dataset.item = id;
+      slot.setAttribute('aria-label', `Use ${ITEMS[id].name}`);
+      slot.innerHTML = `<span class="inv-ico">${ITEMS[id].icon}</span><span>${ITEMS[id].name}</span>`;
+      slot.addEventListener('click', () => useItem(id));
+      wrap.appendChild(slot);
     }
-    slots.appendChild(slot);
   }
 }
 
@@ -130,356 +120,349 @@ function give(id) {
   }
 }
 const has = (id) => state.inventory.includes(id);
-function take(id) {
-  state.inventory = state.inventory.filter((x) => x !== id);
-  renderInventory();
-}
 
 function useItem(id) {
   audio.click();
-  if (id === 'key' && !state.deadOpen) return tryDeadbolt();
-  if (id === 'fuse' && !state.boltOpen) return tryFuseBox();
-  if (id === 'opener' && !state.drawerOpen) return tryDrawer();
+  if (id === 'lens') return tryTelescope();
+  if (id === 'key') return tryDeadbolt();
+  if (id === 'crank') return tryOrrery();
   examine(ITEMS[id].name, ITEMS[id].blurb);
 }
 
 /* ---------------- puzzle actions ---------------- */
-function tryDrawer() {
-  if (state.drawerOpen) {
-    examine('Desk drawer', 'Open. Inside: the archivist’s note, a spare ribbon, and crumbs of something the cat denies eating.');
+
+function tryFountain() {
+  if (!has('lens')) {
+    give('lens');
+    audio.splash();
+    examine('The fountain', 'Among the lily pads something glints. You fish out a <b>star lens</b> in a brass ring — the telescope upstairs of it has been missing exactly this.');
+  } else {
+    audio.splash();
+    examine('The fountain', 'Water threads down through the tiers, patient as clockwork. The lily pads bob; nothing else glints.');
+  }
+}
+
+function tryChart() {
+  if (!state.sawChart) {
+    state.sawChart = true;
+    give('note');
+  }
+  examine('Star chart', 'Four constellations are inked and labelled, in order: <b>Lyra · Cygnus · Aquila · Pegasus</b>. A pencilled note says <i>count their bright stars</i>. The telescope will see them properly — with its lens.');
+}
+
+function tryTelescope() {
+  if (!has('lens')) {
+    examine('Brass telescope', 'A beautiful instrument, aimed at the dome — but its front lens is missing, and the stars smear into fog. Something round and glassy is wanted. Perhaps it fell somewhere wet.');
     return;
   }
-  if (!has('opener')) {
-    audio.clunk();
-    examine('Desk drawer', 'Stuck fast — swollen wood, or spite. Something <span class="clue">thin and brass</span> might coax it. Check the desk top.');
+  audio.leaf();
+  examine('Through the telescope', 'The lens clicks home. Four watchers sharpen overhead: <b>Lyra</b> burns with <b>5</b> bright stars, <b>Cygnus</b> with <b>2</b>, <b>Aquila</b> with <b>8</b>, <b>Pegasus</b> with <b>3</b>. The gate keypad is listening.');
+}
+
+function tryPots() {
+  state.sawPots = true;
+  examine('Bloom labels', 'Three pots in a row, each labelled in a careful hand: <b>Moonflower 4 · Jasmine 7 · Orchid 2</b>. The numbers match the blooms. Gardeners keep their combinations where the plants can guard them.');
+}
+
+function tryCabinet() {
+  if (state.cabinetOpen) {
+    examine('Seed cabinet', 'Rows of seed packets in the glass drawers, and the deep drawer below stands open and empty. Spring is well provided for.');
     return;
   }
-  state.drawerOpen = true;
-  const front = document.getElementById('drawerFront');
-  if (front) { front.style.transition = 'transform .7s ease'; front.style.transform = 'translateY(16px)'; }
-  audio.clunk();
-  give('note');
-  examine('Desk drawer', 'The opener slides in, the drawer sighs open. A note inside: <span class="clue">“The safe keeps the watering rota — Monday, Wednesday, Friday.”</span> Taken.');
-  objective();
+  openSafe();
+}
+
+function tryOrrery() {
+  if (state.boltOpen) {
+    examine('The orrery', 'Planets wheel on brass rings, and somewhere in the walls the irrigation pipes hum. The gate bolt has drawn back.');
+    return;
+  }
+  if (!has('crank')) {
+    examine('The orrery', 'A brass solar system, stalled mid-orbit. On its pedestal is a <b>squared crank socket</b>, empty. Wind it, says the plaque, <i>and the pipes wake</i> — the irrigation bolt is plumbed into this machine.');
+    return;
+  }
+  state.wound = true;
+  state.boltOpen = true;
+  audio.windUp();
+  setTimeout(() => audio.clunk(), 1050);
+  refreshLocks();
+  examine('The orrery wakes', 'The crank turns, gears catch, and the planets swing into motion. Water rushes through hidden pipes, a valve wheel spins by the gate — and the <b>irrigation bolt</b> slides back with a deep clunk.');
 }
 
 function tryDeadbolt() {
-  if (state.deadOpen) return examine('Deadbolt', 'The deadbolt is open. The brass key did its one job beautifully.');
+  if (state.deadOpen) {
+    examine('Deadbolt', 'Open. The brass key turned like it had been waiting all winter.');
+    return;
+  }
   if (!has('key')) {
-    audio.clunk();
-    return examine('Deadbolt', 'A heavy deadbolt. It wants its <span class="clue">brass key</span> — the sort of thing an archivist locks in a safe.');
+    examine('Deadbolt', 'A heavy brass deadbolt with a leaf-cut keyhole. No key in your satchel fits it — yet. Locked drawers in glasshouses usually keep such things.');
+    audio.buzz();
+    return;
   }
   state.deadOpen = true;
   audio.unlock();
   refreshLocks();
-  examine('Deadbolt', 'The brass key turns with a deep, satisfied <em>thunk</em>. <span class="clue">Deadbolt open.</span>');
-  maybeEscapeHint();
+  examine('Deadbolt', 'The brass key slides in and turns with a leafy click. The <b>deadbolt</b> is open.');
 }
 
-function tryFuseBox() {
-  if (state.boltOpen) return examine('Fuse box', 'The new fuse hums happily. The electric bolt has released the door.');
-  if (!has('fuse')) {
-    audio.buzz();
-    return examine('Fuse box', 'One slot is empty and the little lamp burns red. No fuse, no power, no bolt release. Archivists keep spares <span class="clue">somewhere secure</span>.');
+function tryKeypad() {
+  if (state.keypadOpen) {
+    examine('Gate keypad', 'The little lamp glows green. One lock down, remembered by the stars.');
+    return;
   }
-  state.boltOpen = true;
-  const fuseEl = document.getElementById('fuseInserted');
-  if (fuseEl) fuseEl.setAttribute('opacity', '1');
-  take('fuse');
-  audio.unlock();
-  refreshLocks();
-  examine('Fuse box', 'The fuse seats with a click. Somewhere in the door, the electric bolt slides back. <span class="clue">Bolt open.</span>');
-  maybeEscapeHint();
-}
-
-function maybeEscapeHint() {
-  if (state.keypadOpen && state.boltOpen && state.deadOpen) {
-    examine('The door', 'Keypad, bolt, deadbolt — all open. <span class="clue">Push the door</span> and meet the dawn.');
-  }
+  openKeypad();
 }
 
 function tryDoor() {
-  if (state.escaped) return;
-  const remaining = [];
-  if (!state.keypadOpen) remaining.push('the keypad');
-  if (!state.boltOpen) remaining.push('the electric bolt');
-  if (!state.deadOpen) remaining.push('the deadbolt');
-  if (remaining.length) {
+  const left = [];
+  if (!state.keypadOpen) left.push('the keypad');
+  if (!state.boltOpen) left.push('the irrigation bolt');
+  if (!state.deadOpen) left.push('the deadbolt');
+  if (left.length) {
     audio.clunk();
-    examine('The archive door', `Solid oak, three locks. Still holding: <span class="clue">${remaining.join(', ')}</span>. Click the keypad beside the door, the fuse box above it — and find that brass key.`);
+    examine('The garden gate', `Stone, iron and old oak. Still held by ${left.join(', ').replace(/, ([^,]*)$/, ' and $1')}. The garden beyond is only a rumour of dawn.`);
     return;
   }
   escape();
 }
 
+function rating() {
+  const score = state.seconds + state.hints * 45;
+  if (score <= 240) return 'Head Gardener';
+  if (score <= 420) return 'Night Botanist';
+  if (score <= 720) return 'Conservatory Keeper';
+  return 'Dawn Wanderer';
+}
+
+function fmt(sec) {
+  return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+}
+
 function escape() {
   state.escaped = true;
-  state.elapsed = state.startAt ? Math.floor((Date.now() - state.startAt) / 1000) : state.elapsed;
-  document.body.classList.add('escaped');
+  stopTimer();
+  const svg = $('sceneSvg');
+  svg.classList.add('escaped', 'dawn');
   audio.dawn();
-  refreshLocks();
-  examine('Dawn', 'The door swings wide and the archive exhales. You are out.');
-  const mins = String(Math.floor(state.elapsed / 60)).padStart(2, '0');
-  const secs = String(state.elapsed % 60).padStart(2, '0');
-  const rating = state.hintsUsed === 0 ? 'Archivist' : state.hintsUsed <= 2 ? 'Night Owl' : 'Cat’s Apprentice';
-  $('endingStats').innerHTML = `
-    <div class="stat-box"><b>${mins}:${secs}</b><span>Escape time</span></div>
-    <div class="stat-box"><b>${state.hintsUsed}</b><span>Hints used</span></div>
-    <div class="stat-box"><b>${rating}</b><span>Rating</span></div>`;
-  setTimeout(() => { $('endingOverlay').hidden = false; $('againBtn').focus(); }, 1500);
+  objective();
+  $('endingStats').innerHTML =
+    `<div class="stat"><b>${fmt(state.seconds)}</b><span>Escape time</span></div>` +
+    `<div class="stat"><b>${state.hints}</b><span>Hints used</span></div>` +
+    `<div class="stat"><b>${rating()}</b><span>Rating</span></div>`;
+  const show = () => {
+    $('endingOverlay').hidden = false;
+    document.body.classList.add('escaped-open');
+    $('againBtn').focus();
+  };
+  if (document.body.classList.contains('shot-mode')) show();
+  else setTimeout(show, 1250);
 }
 
 const HOTSPOTS = {
-  window: () => examine('Arched window', 'Rain, moonlight, and a drop that would ruin your whole evening. The latch is painted shut — the door is the way out.'),
-  plant: () => {
-    state.sawChart = true;
-    audio.paper();
-    examine('Plant & watering chart', 'A thriving fern and a careful chart: <span class="clue">Monday 3 cups · Wednesday 1 · Friday 4</span> — “no more.” Someone waters by numbers. Perhaps they lock by numbers too.');
-  },
-  bookshelf: () => {
-    state.sawBooks = true;
-    audio.paper();
-    examine('Bookshelf', 'Four volumes wear <span class="clue">brass bands</span>, and their spines are numbered, left to right: <span class="clue">2 … 7 … 4 … 1</span>. Hidden in plain sight, as archivists like it.');
-  },
-  papers: () => {
-    if (!state.readPapers) {
-      state.readPapers = true;
-      const opener = document.getElementById('openerOnDesk');
-      if (opener) opener.setAttribute('opacity', '0');
-      give('opener');
-      examine('Papers on the desk', 'A note in a tidy hand: <span class="clue">“Brass-banded volumes, left to right, keep the keypad’s counsel.”</span> Beneath it, a brass letter opener. Taken.');
-      objective();
-    } else {
-      examine('Papers on the desk', 'Catalogue cards, a cold cup of tea, and the note about brass-banded volumes. The archivist was tidy, and fond of riddles.');
-    }
-  },
-  drawer: tryDrawer,
-  lamp: () => examine('Brass lamp', 'Warm, green-shaded, and flickering just enough to make the shadows feel supervised. It is doing its best.'),
-  clock: () => examine('Wall clock', 'The hands stopped at <span class="clue">11:47</span>, though the second hand still twitches with optimism. Thirteen minutes to midnight, forever.'),
-  safe: () => {
-    if (state.safeOpen) examine('The safe', 'Open and empty now, smelling faintly of cedar and secrets.');
-    else openSafe();
-  },
-  cat: () => {
-    state.catPets++;
-    audio.purr();
-    const lines = [
-      'You stroke the cat. It purrs in its sleep and contributes nothing else. A professional.',
-      'The cat rolls over, exposing a belly that is absolutely a trap.',
-      'One eye opens. It judges your lock-picking, then closes again.',
-    ];
-    examine('The archivist’s cat', lines[Math.min(state.catPets - 1, lines.length - 1)]);
-  },
-  fusebox: tryFuseBox,
-  keypad: () => {
-    if (state.keypadOpen) examine('Door keypad', 'Green light. The keypad lock is open — the books were right.');
-    else openKeypad();
-  },
+  fountain: tryFountain,
+  chart: tryChart,
+  telescope: tryTelescope,
+  pots: tryPots,
+  cabinet: tryCabinet,
+  orrery: tryOrrery,
+  keypad: tryKeypad,
+  deadbolt: tryDeadbolt,
   door: tryDoor,
 };
-
 const TOOLTIPS = {
-  window: 'Arched window', plant: 'Plant & watering chart', bookshelf: 'Bookshelf',
-  papers: 'Papers on the desk', drawer: 'Desk drawer', lamp: 'Brass lamp',
-  clock: 'Stopped clock', safe: 'Archive safe', cat: 'Sleeping cat',
-  fusebox: 'Fuse box', keypad: 'Door keypad', door: 'Archive door',
+  fountain: 'Fountain', chart: 'Star chart', telescope: 'Brass telescope',
+  pots: 'Labelled flower pots', cabinet: 'Seed cabinet', orrery: 'Brass orrery',
+  keypad: 'Gate keypad', deadbolt: 'Deadbolt', door: 'Garden gate',
 };
 
 sceneEl.addEventListener('click', (e) => {
   const g = e.target.closest('[data-hotspot]');
-  if (!g || !state.started || state.escaped) return;
-  audio.click();
-  HOTSPOTS[g.dataset.hotspot]?.();
+  if (g && state.started && !state.escaped) HOTSPOTS[g.dataset.hotspot]?.();
 });
 sceneEl.addEventListener('keydown', (e) => {
   const g = e.target.closest?.('[data-hotspot]');
-  if (g && (e.key === 'Enter' || e.key === ' ') && state.started) {
+  if (g && (e.key === 'Enter' || e.key === ' ') && state.started && !state.escaped) {
     e.preventDefault();
     HOTSPOTS[g.dataset.hotspot]?.();
   }
 });
-const tooltip = $('tooltip');
 sceneEl.addEventListener('mousemove', (e) => {
   const g = e.target.closest('[data-hotspot]');
+  const tip = $('tooltip');
   if (g && state.started && !state.escaped) {
-    tooltip.textContent = TOOLTIPS[g.dataset.hotspot] || '';
-    tooltip.style.left = `${e.clientX}px`;
-    tooltip.style.top = `${e.clientY}px`;
-    tooltip.classList.add('show');
-  } else tooltip.classList.remove('show');
+    tip.textContent = TOOLTIPS[g.dataset.hotspot] || '';
+    const stage = $('stage').getBoundingClientRect();
+    tip.style.left = `${e.clientX - stage.left}px`;
+    tip.style.top = `${e.clientY - stage.top}px`;
+    tip.classList.add('show');
+  } else tip.classList.remove('show');
 });
-sceneEl.addEventListener('mouseleave', () => tooltip.classList.remove('show'));
+sceneEl.addEventListener('mouseleave', () => $('tooltip').classList.remove('show'));
+
+/* parallax: depth layers drift a few px against the mouse */
+$('stage').addEventListener('mousemove', (e) => {
+  if (document.body.classList.contains('shot-mode')) return;
+  const r = $('stage').getBoundingClientRect();
+  const mx = (e.clientX - r.left) / r.width - 0.5;
+  const my = (e.clientY - r.top) / r.height - 0.5;
+  document.querySelectorAll('#sceneSvg .layer').forEach((layer) => {
+    const d = Number(layer.dataset.depth || 0);
+    layer.style.transform = `translate(${(-mx * d * 1.15).toFixed(1)}px, ${(-my * d * 0.7).toFixed(1)}px)`;
+  });
+});
 
 /* ---------------- keypad modal ---------------- */
+
 let keypadEntry = '';
 function renderKeypad() {
-  const spans = $('keypadDisplay').children;
-  [...spans].forEach((s, i) => {
-    s.textContent = keypadEntry[i] || '';
-    s.classList.toggle('filled', Boolean(keypadEntry[i]));
-  });
+  [...$('keypadDisplay').children].forEach((s, i) => { s.textContent = keypadEntry[i] || ''; });
 }
 function openKeypad() {
   keypadEntry = '';
-  $('keypadDisplay').className = '';
   renderKeypad();
   $('keypadModal').hidden = false;
+  audio.click();
 }
 function closeModals() {
   $('keypadModal').hidden = true;
   $('safeModal').hidden = true;
 }
 function keypadPress(key) {
-  if (key === 'C') { keypadEntry = ''; audio.click(); }
-  else if (key === '⌫') { keypadEntry = keypadEntry.slice(0, -1); audio.click(); }
-  else if (/^\d$/.test(key) && keypadEntry.length < 4) {
-    keypadEntry += key;
-    audio.keyBeep(Number(key));
-  } else return;
+  if (key === 'clear') keypadEntry = '';
+  else if (key === 'back') keypadEntry = keypadEntry.slice(0, -1);
+  else if (keypadEntry.length < 4) keypadEntry += key;
+  audio.beep(keypadEntry.length);
   renderKeypad();
-  if (keypadEntry.length === 4) setTimeout(checkKeypad, 220);
+  if (keypadEntry.length === 4) setTimeout(checkKeypad, 180);
 }
 function checkKeypad() {
-  const display = $('keypadDisplay');
   if (keypadEntry === KEYPAD_CODE) {
-    display.className = 'ok';
     state.keypadOpen = true;
     audio.unlock();
+    closeModals();
     refreshLocks();
-    setTimeout(() => {
-      closeModals();
-      examine('Door keypad', 'Four brass-banded books, four digits — <span class="clue">2-7-4-1</span>. The keypad sighs green. <span class="clue">Lock one open.</span>');
-      maybeEscapeHint();
-    }, 650);
+    examine('Gate keypad', '<b>5 · 2 · 8 · 3.</b> The lamp turns green and something deep in the gate lets go. The stars keep good records.');
   } else {
-    display.className = 'error';
     audio.buzz();
     const modal = document.querySelector('.keypad-modal');
     modal.classList.remove('shake');
     void modal.offsetWidth;
     modal.classList.add('shake');
-    setTimeout(() => { keypadEntry = ''; display.className = ''; renderKeypad(); }, 700);
+    keypadEntry = '';
+    setTimeout(renderKeypad, 320);
   }
 }
 {
   const grid = $('keypadGrid');
-  ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '⌫'].forEach((k) => {
+  for (const k of ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'clear', '0', 'back']) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'keypad-key' + (/\d/.test(k) ? '' : ' util');
-    b.textContent = k === 'C' ? 'Clear' : k;
-    b.setAttribute('aria-label', k === '⌫' ? 'Delete digit' : `Key ${k}`);
+    b.textContent = k === 'clear' ? 'Clear' : k === 'back' ? '⌫' : k;
+    if (k === 'clear' || k === 'back') b.className = 'wide-label';
+    b.setAttribute('aria-label', k === 'back' ? 'Delete digit' : k === 'clear' ? 'Clear code' : `Digit ${k}`);
     b.addEventListener('click', () => keypadPress(k));
     grid.appendChild(b);
-  });
+  }
 }
 
-/* ---------------- safe dial modal ---------------- */
+/* ---------------- seed cabinet dial modal ---------------- */
+
 let dialValue = 0;
-let safeEntry = [];
+let dialEntry = [];
 function drawDial() {
-  const ticks = Array.from({ length: 10 }, (_, i) => {
-    const a = (i * 36 - 90) * Math.PI / 180;
-    const x = 130 + Math.cos(a) * 99, y = 130 + Math.sin(a) * 99;
+  const cx = 130, cy = 130;
+  let ticks = '';
+  for (let i = 0; i < 10; i++) {
+    const a = ((i - dialValue) / 10) * Math.PI * 2 - Math.PI / 2;
+    const x = cx + Math.cos(a) * 88, y = cy + Math.sin(a) * 88;
     const active = i === dialValue;
-    return `<text x="${x.toFixed(1)}" y="${(y + 7).toFixed(1)}" text-anchor="middle"
-      font-family="Georgia,serif" font-size="${active ? 26 : 19}" font-weight="${active ? 'bold' : 'normal'}"
-      fill="${active ? '#ffd97a' : '#9fb8b2'}">${i}</text>`;
-  }).join('');
-  const angle = dialValue * 36;
-  $('dialSvg').innerHTML = `
-    <circle cx="130" cy="130" r="124" fill="#18262e" stroke="#546b75" stroke-width="3"/>
-    <circle cx="130" cy="130" r="88" fill="#22333c" stroke="rgba(232,200,122,.35)" stroke-width="2"/>
-    <g transform="rotate(${-angle} 130 130)">${ticks}</g>
-    <g transform="rotate(${angle} 130 130)">
-      <circle cx="130" cy="130" r="46" fill="#2b404b" stroke="#c9a254" stroke-width="3"/>
-      ${[0, 90, 180, 270].map((a) => {
-        const r = a * Math.PI / 180;
-        return `<circle cx="${(130 + Math.sin(r) * 32).toFixed(1)}" cy="${(130 - Math.cos(r) * 32).toFixed(1)}" r="6" fill="#101d24"/>`;
-      }).join('')}
-    </g>
-    <path d="M130 0 L140 15 L120 15Z" fill="#ffd97a"/>`;
+    ticks += `<text x="${x.toFixed(1)}" y="${(y + 8).toFixed(1)}" text-anchor="middle" font-family="Georgia,serif" font-size="${active ? 27 : 21}" font-weight="${active ? 'bold' : 'normal'}" fill="${active ? '#ffd97a' : '#cdb98a'}">${i}</text>`;
+    const a2 = a + Math.PI / 10;
+    ticks += `<line x1="${(cx + Math.cos(a2) * 104).toFixed(1)}" y1="${(cy + Math.sin(a2) * 104).toFixed(1)}" x2="${(cx + Math.cos(a2) * 112).toFixed(1)}" y2="${(cy + Math.sin(a2) * 112).toFixed(1)}" stroke="rgba(232,200,122,.5)" stroke-width="2.4"/>`;
+  }
+  $('dialSvg').innerHTML =
+    `<circle cx="${cx}" cy="${cy}" r="122" fill="#0a241b" stroke="#c9a24d" stroke-width="3.4"/>` +
+    `<circle cx="${cx}" cy="${cy}" r="112" fill="none" stroke="rgba(232,200,122,.35)" stroke-width="1.6"/>` +
+    ticks +
+    `<path d="M${cx} 2 l11 18 h-22 Z" fill="#ffd97a"/>`;
   $('dialValue').textContent = dialValue;
 }
-function renderSafeSlots(cls = '') {
-  const wrap = $('safeSlots');
-  wrap.className = cls;
-  [...wrap.children].forEach((s, i) => { s.textContent = safeEntry[i] ?? '–'; });
+function renderDialSlots(cls = '') {
+  [...$('safeSlots').children].forEach((s, i) => {
+    s.textContent = dialEntry[i] ?? '–';
+    s.className = cls;
+  });
 }
 function openSafe() {
   dialValue = 0;
-  safeEntry = [];
+  dialEntry = [];
   drawDial();
-  renderSafeSlots();
+  renderDialSlots();
   $('safeModal').hidden = false;
+  audio.click();
 }
 function turnDial(delta) {
   dialValue = (dialValue + delta + 10) % 10;
-  audio.dialTick();
+  audio.click();
   drawDial();
 }
 function setDialNumber() {
-  if (safeEntry.length >= 3) return;
-  safeEntry.push(dialValue);
-  audio.keyBeep(dialValue);
-  renderSafeSlots();
-  if (safeEntry.length === 3) setTimeout(checkSafe, 260);
+  if (dialEntry.length >= 3) return;
+  dialEntry.push(dialValue);
+  audio.beep(dialEntry.length + 2);
+  renderDialSlots();
+  if (dialEntry.length === 3) setTimeout(checkDial, 220);
 }
-function checkSafe() {
-  if (safeEntry.join(',') === SAFE_CODE.join(',')) {
-    renderSafeSlots('ok');
-    state.safeOpen = true;
+function checkDial() {
+  if (dialEntry.every((n, i) => n === DIAL_CODE[i])) {
+    state.cabinetOpen = true;
+    renderDialSlots('good');
     audio.unlock();
-    const door = document.getElementById('safeDoor');
-    const contents = document.getElementById('safeContents');
-    if (contents) contents.setAttribute('opacity', '1');
-    if (door) { door.style.transition = 'transform .9s ease, opacity .9s ease'; door.style.transform = 'translateX(-86px)'; door.style.opacity = '0.25'; }
     setTimeout(() => {
       closeModals();
+      refreshLocks();
       give('key');
-      give('fuse');
-      examine('The safe', 'Monday, Wednesday, Friday — <span class="clue">3-1-4</span>. Inside: a <span class="clue">brass key</span> and a <span class="clue">glass fuse</span>. Both taken.');
-      objective();
-    }, 750);
+      give('crank');
+      examine('Seed cabinet', '<b>4 · 7 · 2.</b> The deep drawer swings open: a <b>brass key</b> and a <b>crank handle</b>, nested in straw like eggs. The gardener planned for locked-in guests.');
+    }, 520);
   } else {
-    renderSafeSlots('error');
     audio.buzz();
+    renderDialSlots('bad');
     const modal = document.querySelector('.safe-modal');
     modal.classList.remove('shake');
     void modal.offsetWidth;
     modal.classList.add('shake');
-    setTimeout(() => { safeEntry = []; renderSafeSlots(); }, 750);
+    dialEntry = [];
+    setTimeout(() => renderDialSlots(), 650);
   }
 }
 $('dialLeft').addEventListener('click', () => turnDial(-1));
 $('dialRight').addEventListener('click', () => turnDial(1));
 $('dialSet').addEventListener('click', setDialNumber);
-$('dialClear').addEventListener('click', () => { safeEntry = []; renderSafeSlots(); audio.click(); });
+$('dialClear').addEventListener('click', () => { dialEntry = []; renderDialSlots(); audio.click(); });
 {
-  let dragging = false, lastAngle = 0, accumulated = 0;
+  let dragging = false, lastAngle = 0;
   const angleOf = (e) => {
     const r = $('dialSvg').getBoundingClientRect();
     return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2));
   };
   $('dialSvg').addEventListener('pointerdown', (e) => {
-    dragging = true; lastAngle = angleOf(e); accumulated = 0;
+    dragging = true; lastAngle = angleOf(e);
     $('dialSvg').setPointerCapture(e.pointerId);
   });
   $('dialSvg').addEventListener('pointermove', (e) => {
     if (!dragging) return;
     const a = angleOf(e);
-    let d = a - lastAngle;
-    if (d > Math.PI) d -= Math.PI * 2;
-    if (d < -Math.PI) d += Math.PI * 2;
-    lastAngle = a;
-    accumulated += d;
-    const step = Math.PI / 5;
-    while (accumulated > step) { turnDial(1); accumulated -= step; }
-    while (accumulated < -step) { turnDial(-1); accumulated += step; }
+    let diff = a - lastAngle;
+    if (diff > Math.PI) diff -= Math.PI * 2;
+    if (diff < -Math.PI) diff += Math.PI * 2;
+    if (Math.abs(diff) > Math.PI / 10) {
+      turnDial(diff > 0 ? 1 : -1);
+      lastAngle = a;
+    }
   });
   $('dialSvg').addEventListener('pointerup', () => { dragging = false; });
 }
-
 document.querySelectorAll('[data-close]').forEach((b) =>
   b.addEventListener('click', () => { closeModals(); audio.click(); }));
 document.querySelectorAll('.modal-backdrop').forEach((m) =>
@@ -488,56 +471,43 @@ document.querySelectorAll('.modal-backdrop').forEach((m) =>
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { closeModals(); return; }
   if (!$('keypadModal').hidden) {
-    if (/^\d$/.test(e.key)) keypadPress(e.key);
-    else if (e.key === 'Backspace') keypadPress('⌫');
+    if (/^[0-9]$/.test(e.key)) keypadPress(e.key);
+    else if (e.key === 'Backspace') keypadPress('back');
   } else if (!$('safeModal').hidden) {
     if (e.key === 'ArrowLeft') turnDial(-1);
     else if (e.key === 'ArrowRight') turnDial(1);
     else if (e.key === 'Enter') setDialNumber();
-    else if (/^\d$/.test(e.key)) { dialValue = Number(e.key); drawDial(); }
   }
 });
 
-/* ---------------- hints ---------------- */
+/* ---------------- hints, timer, chrome ---------------- */
+
 function hint() {
   if (!state.started || state.escaped) return;
-  state.hintsUsed++;
-  const stage = !state.readPapers ? 0
-    : !state.keypadOpen ? 1
-    : !state.safeOpen ? 2
-    : (!state.boltOpen || !state.deadOpen) ? 3 : 4;
-  const hints = [
-    ['Start at the desk. The papers — and whatever lies beneath them — are the archivist’s way of saying hello.',
-     'Take the letter opener from the desk. Stuck drawers respect thin brass.'],
-    ['The note mentions brass-banded volumes. Look at the bookshelf and read their spines left to right.',
-     'The brass-banded books read 2, 7, 4, 1. That is the keypad code, in that order.'],
-    ['The safe keeps the watering rota. The plant by the window wears the chart.',
-     'Monday 3, Wednesday 1, Friday 4 — turn the safe dial to 3, then 1, then 4, pressing Set each time.'],
-    ['The safe gave you two things. One belongs in the fuse box above the keypad; one belongs in the deadbolt.',
-     'Click the fuse box to fit the fuse, then click the brass key in your satchel (or the door) for the deadbolt.'],
-    ['All three locks are open. The door itself is the last step.',
-     'Click the door. Dawn is not going to wait.'],
-  ];
-  const list = hints[stage];
-  const text = list[Math.min(state.hintStep, list.length - 1)];
-  state.hintStep = Math.min(state.hintStep + 1, list.length - 1);
-  audio.paper();
-  examine('A whisper from the shelves', text);
+  state.hints++;
+  audio.leaf();
+  let text;
+  if (!has('lens')) text = 'Something glints in the <b>fountain</b>, among the lily pads. Start there.';
+  else if (!state.keypadOpen) text = 'The <b>star chart</b> names four constellations in order. Fit the lens to the <b>telescope</b> and count each one\'s bright stars — that is the keypad code.';
+  else if (!state.cabinetOpen) text = 'Read the <b>bloom labels</b> on the three pots, left to right. Their numbers turn the <b>seed cabinet</b> dial.';
+  else if (!state.boltOpen) text = 'The crank from the cabinet fits the <b>orrery</b>. Wind it and the irrigation pipes will draw the bolt.';
+  else if (!state.deadOpen) text = 'The <b>brass key</b> from the cabinet opens the <b>deadbolt</b> on the gate.';
+  else text = 'Every lock is open. <b>Push the gate</b> and walk into the dawn.';
+  examine('A hint, whispered by the leaves', text);
 }
 $('hintBtn').addEventListener('click', hint);
 
-/* ---------------- chrome: timer, sound, reset, begin ---------------- */
-setInterval(() => {
-  if (state.started && !state.escaped && state.startAt) {
-    state.elapsed = Math.floor((Date.now() - state.startAt) / 1000);
-  }
-  const m = String(Math.floor(state.elapsed / 60)).padStart(2, '0');
-  const s = String(state.elapsed % 60).padStart(2, '0');
-  $('timer').textContent = `${m}:${s}`;
-}, 500);
+function startTimer() {
+  stopTimer();
+  timerId = setInterval(() => {
+    state.seconds++;
+    $('timer').textContent = fmt(state.seconds);
+  }, 1000);
+}
+function stopTimer() { if (timerId) clearInterval(timerId); timerId = null; }
 
 $('soundBtn').addEventListener('click', () => {
-  const on = audio.toggle();
+  const on = audio.setEnabled(!audio.enabled);
   $('soundBtn').textContent = on ? 'Sound on' : 'Sound off';
   $('soundBtn').setAttribute('aria-pressed', String(on));
   if (on) audio.click();
@@ -545,94 +515,77 @@ $('soundBtn').addEventListener('click', () => {
 
 function reset(toTitle = false) {
   state = freshState();
-  document.body.classList.remove('escaped');
-  $('endingOverlay').hidden = true;
-  closeModals();
   sceneEl.innerHTML = buildScene();
+  closeModals();
+  $('endingOverlay').hidden = true;
+  document.body.classList.remove('escaped-open');
+  document.body.classList.toggle('title-open', toTitle);
+  $('timer').textContent = '00:00';
   renderInventory();
   refreshLocks();
-  $('timer').textContent = '00:00';
-  if (toTitle) {
-    document.body.classList.add('title-open');
-    $('titleOverlay').style.display = '';
-  } else {
-    document.body.classList.remove('title-open');
+  examine('The glasshouse', 'Rain ticks on the dome. Somewhere among the leaves, three locks are waiting to be understood.');
+  if (!toTitle) {
     state.started = true;
-    state.startAt = Date.now();
-    examine('The archive', 'Midnight again. Rain on the window, three locks on the door, and a desk that knows things.');
     objective();
-  }
+    startTimer();
+  } else stopTimer();
 }
 $('resetBtn').addEventListener('click', () => { audio.click(); reset(false); });
 $('againBtn').addEventListener('click', () => { audio.click(); reset(false); });
-
 $('beginBtn').addEventListener('click', () => {
-  document.body.classList.remove('title-open');
-  $('titleOverlay').style.display = 'none';
-  state.started = true;
-  state.startAt = Date.now();
   audio.click();
-  examine('Locked in', 'The door clicks shut behind you. Keypad, electric bolt, deadbolt. Start with the <span class="clue">papers on the desk</span> — archivists always leave notes.');
+  document.body.classList.remove('title-open');
+  state.started = true;
   objective();
+  startTimer();
+  examine('Locked in', 'The gate clicks shut. Fireflies drift between the ferns, the fountain mutters, and the brass orrery stands stalled. <b>Click the room</b> — everything you need is in plain sight.');
 });
 
 /* ---------------- screenshot presets (?shot=...) ----------------
    Preset state only, so screenshots are real renders of this code. */
 function applyShot(name) {
   document.body.classList.add('shot-mode');
-  if (name === 'cover') return; // title over the room, as first seen
+  if (name === 'cover') return;
   document.body.classList.remove('title-open');
-  $('titleOverlay').style.display = 'none';
   state.started = true;
-  state.startAt = Date.now() - 184000;
-  state.elapsed = 184;
-  $('timer').textContent = '03:04';
+  state.seconds = 187;
+  $('timer').textContent = fmt(state.seconds);
   if (name === 'keypad') {
-    state.readPapers = true;
-    state.drawerOpen = true;
-    state.inventory = ['opener', 'note'];
-    const opener = document.getElementById('openerOnDesk');
-    if (opener) opener.setAttribute('opacity', '0');
+    state.inventory = ['lens', 'note'];
+    state.sawChart = true;
     renderInventory();
-    objective();
-    examine('Bookshelf', 'Four volumes wear <span class="clue">brass bands</span>, numbered left to right: <span class="clue">2 … 7 … 4 … 1</span>.');
+    refreshLocks();
+    examine('Through the telescope', 'Four watchers sharpen overhead: <b>Lyra</b> burns with <b>5</b> bright stars, <b>Cygnus</b> with <b>2</b>, <b>Aquila</b> with <b>8</b>, <b>Pegasus</b> with <b>3</b>. The gate keypad is listening.');
     openKeypad();
-    keypadEntry = '27';
+    keypadEntry = '52';
     renderKeypad();
   } else if (name === 'safe') {
-    state.readPapers = true;
+    state.inventory = ['lens', 'note'];
     state.keypadOpen = true;
-    state.inventory = ['opener', 'note'];
+    state.sawChart = true;
+    state.sawPots = true;
     renderInventory();
     refreshLocks();
-    examine('Plant & watering chart', 'Monday <span class="clue">3</span> cups · Wednesday <span class="clue">1</span> · Friday <span class="clue">4</span>. The safe keeps the rota.');
+    examine('Bloom labels', 'Three pots in a row, each labelled in a careful hand: <b>Moonflower 4 · Jasmine 7 · Orchid 2</b>. The numbers match the blooms.');
     openSafe();
-    dialValue = 3;
-    safeEntry = [3];
+    dialValue = 4;
+    dialEntry = [4];
     drawDial();
-    renderSafeSlots();
+    renderDialSlots();
   } else if (name === 'escaped') {
-    state.readPapers = true;
-    state.keypadOpen = state.boltOpen = state.deadOpen = state.safeOpen = true;
-    state.inventory = ['opener', 'note', 'key'];
-    state.elapsed = 372;
-    $('timer').textContent = '06:12';
+    state.inventory = ['lens', 'note', 'key', 'crank'];
+    state.keypadOpen = state.boltOpen = state.deadOpen = true;
+    state.cabinetOpen = state.wound = true;
+    state.seconds = 372;
+    $('timer').textContent = fmt(state.seconds);
     renderInventory();
     refreshLocks();
-    const fuseEl = document.getElementById('fuseInserted');
-    if (fuseEl) fuseEl.setAttribute('opacity', '1');
-    document.body.classList.add('escaped');
-    state.escaped = true;
-    $('endingStats').innerHTML = `
-      <div class="stat-box"><b>06:12</b><span>Escape time</span></div>
-      <div class="stat-box"><b>0</b><span>Hints used</span></div>
-      <div class="stat-box"><b>Archivist</b><span>Rating</span></div>`;
-    $('endingOverlay').hidden = false;
-    examine('Dawn', 'The door swings wide and the archive exhales. You are out.');
-    objective();
+    escape();
   }
 }
 
+/* ---------------- boot ---------------- */
+sceneEl.innerHTML = buildScene();
 renderInventory();
 refreshLocks();
 const shot = new URLSearchParams(location.search).get('shot');
