@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Night Archivist — a moonlit escape room</title>
+<meta name="description" content="Locked in a moonlit archive at midnight. Read the clues hidden in plain sight, open three locks, and escape before dawn.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="title-open">
+<main id="stage" aria-label="The Night Archivist escape room">
+  <div id="scene" aria-hidden="false"></div>
+
+  <header id="ribbon">
+    <div id="brand"><span class="moon-dot"></span> THE NIGHT ARCHIVIST</div>
+    <div id="objective" role="status">Find a way out before dawn.</div>
+    <div id="controls">
+      <span id="timer" title="Time in the archive">00:00</span>
+      <button id="hintBtn" type="button" title="Ask the archive for a hint">Hint</button>
+      <button id="soundBtn" type="button" aria-pressed="false" title="Toggle sound">Sound off</button>
+      <button id="resetBtn" type="button" title="Start again">Reset</button>
+    </div>
+  </header>
+
+  <div id="locks" aria-label="Door locks">
+    <div class="lock-chip" id="lockKeypad"><span class="lock-ico"></span>Keypad</div>
+    <div class="lock-chip" id="lockBolt"><span class="lock-ico"></span>Electric bolt</div>
+    <div class="lock-chip" id="lockDead"><span class="lock-ico"></span>Deadbolt</div>
+  </div>
+
+  <section id="examine" aria-live="polite">
+    <h2 id="examineTitle">The archive</h2>
+    <p id="examineText">Rain worries the window. Somewhere in this room, three locks are waiting to be understood.</p>
+  </section>
+
+  <nav id="inventory" aria-label="Inventory">
+    <span class="inv-label">Satchel</span>
+    <div id="invSlots"></div>
+  </nav>
+
+  <div id="tooltip" role="presentation"></div>
+
+  <div class="modal-backdrop" id="keypadModal" hidden>
+    <div class="modal keypad-modal" role="dialog" aria-modal="true" aria-labelledby="keypadTitle">
+      <button class="modal-close" data-close type="button" aria-label="Close keypad">×</button>
+      <h2 id="keypadTitle">Door keypad</h2>
+      <p class="modal-sub">Four digits. The archive remembers them somewhere.</p>
+      <div id="keypadDisplay" aria-label="Entered code"><span></span><span></span><span></span><span></span></div>
+      <div id="keypadGrid"></div>
+      <p class="modal-foot">Type with your keyboard, or tap the brass keys. Esc closes.</p>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="safeModal" hidden>
+    <div class="modal safe-modal" role="dialog" aria-modal="true" aria-labelledby="safeTitle">
+      <button class="modal-close" data-close type="button" aria-label="Close safe dial">×</button>
+      <h2 id="safeTitle">The archivist's safe</h2>
+      <p class="modal-sub">A three-number dial. Turn it, then press Set for each number.</p>
+      <div id="dialWrap">
+        <svg id="dialSvg" viewBox="0 0 260 260" role="img" aria-label="Safe combination dial"></svg>
+        <div id="dialReadout"><span id="dialValue">0</span></div>
+      </div>
+      <div id="safeSlots" aria-label="Combination entered"><span>–</span><span>–</span><span>–</span></div>
+      <div class="dial-controls">
+        <button id="dialLeft" type="button" aria-label="Turn dial left">◀ Turn</button>
+        <button id="dialSet" type="button">Set number</button>
+        <button id="dialRight" type="button" aria-label="Turn dial right">Turn ▶</button>
+        <button id="dialClear" type="button">Clear</button>
+      </div>
+      <p class="modal-foot">Drag the dial, use ← → arrow keys, Enter to set. Esc closes.</p>
+    </div>
+  </div>
+
+  <div id="titleOverlay">
+    <div class="title-card">
+      <p class="title-kicker">A MOONLIT ESCAPE ROOM</p>
+      <h1>The Night<br>Archivist</h1>
+      <p class="title-story">Midnight. The archive door has clicked shut behind you — keypad, electric bolt and deadbolt, three locks deep. The clues are hidden in plain sight: in the books, the watering rota, and the things a careful archivist leaves on a desk.</p>
+      <p class="title-story dim">Escape before dawn. The cat is no help at all.</p>
+      <button id="beginBtn" type="button">Begin the night →</button>
+      <p class="title-foot">Mouse or keyboard · Tab reaches every hotspot · Hints if you are stuck</p>
+    </div>
+  </div>
+
+  <div id="endingOverlay" hidden>
+    <div class="ending-card">
+      <p class="title-kicker dawn">DAWN, JUST IN TIME</p>
+      <h1>You escaped<br>the archive</h1>
+      <p class="title-story">First light spills over the shelves. Behind you, the cat finally opens one eye — unimpressed, as archivists' cats are.</p>
+      <div id="endingStats"></div>
+      <button id="againBtn" type="button">Play again</button>
+    </div>
+  </div>
+</main>
+<script type="module" src="game.js"></script>
+</body>
+</html>
