@@ -3,94 +3,106 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The Night Archivist — a moonlit escape room</title>
-<meta name="description" content="Locked in a moonlit archive at midnight. Read the clues hidden in plain sight, open three locks, and escape before dawn.">
+<title>The Paper Moon Teahouse — a woodblock escape room</title>
+<meta name="description" content="Locked in a moonlit teahouse printed like a woodblock. Read the scroll, turn the tea cabinet dial, and slide the door open before dawn.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body class="title-open">
-<main id="stage" aria-label="The Night Archivist escape room">
-  <div id="scene" aria-hidden="false"></div>
+<main id="stage" aria-label="The Paper Moon Teahouse escape room">
+  <div id="scene"></div>
+  <div id="hotspots"></div>
 
   <header id="ribbon">
-    <div id="brand"><span class="moon-dot"></span> THE NIGHT ARCHIVIST</div>
-    <div id="objective" role="status">Find a way out before dawn.</div>
+    <div id="brand"><span class="hanko" aria-hidden="true">月</span> The Paper Moon Teahouse</div>
+    <div id="objective" role="status">The door is barred three ways. The room is in no hurry; dawn is.</div>
     <div id="controls">
-      <span id="timer" title="Time in the archive">00:00</span>
-      <button id="hintBtn" type="button" title="Ask the archive for a hint">Hint</button>
-      <button id="soundBtn" type="button" aria-pressed="false" title="Toggle sound">Sound off</button>
-      <button id="resetBtn" type="button" title="Start again">Reset</button>
+      <span id="timer" title="Time in the teahouse">00:00</span>
+      <button id="hintBtn" type="button">Hint</button>
+      <button id="soundBtn" type="button" aria-pressed="false">Sound off</button>
+      <button id="resetBtn" type="button">Reset</button>
     </div>
   </header>
 
   <div id="locks" aria-label="Door locks">
-    <div class="lock-chip" id="lockKeypad"><span class="lock-ico"></span>Keypad</div>
-    <div class="lock-chip" id="lockBolt"><span class="lock-ico"></span>Electric bolt</div>
-    <div class="lock-chip" id="lockDead"><span class="lock-ico"></span>Deadbolt</div>
+    <div class="tanzaku" id="lockKeypad"><span class="tanzaku-kanji">鍵</span>Keypad</div>
+    <div class="tanzaku" id="lockBolt"><span class="tanzaku-kanji">電</span>Electric bolt</div>
+    <div class="tanzaku" id="lockDead"><span class="tanzaku-kanji">錠</span>Deadbolt</div>
   </div>
 
   <section id="examine" aria-live="polite">
-    <h2 id="examineTitle">The archive</h2>
-    <p id="examineText">Rain worries the window. Somewhere in this room, three locks are waiting to be understood.</p>
+    <h2 id="examineTitle">The teahouse</h2>
+    <p id="examineText">Paper, pine and steam. Somewhere in this printed room, three locks are waiting to be understood.</p>
   </section>
 
   <nav id="inventory" aria-label="Inventory">
-    <span class="inv-label">Satchel</span>
+    <span class="inv-label">Tray</span>
     <div id="invSlots"></div>
   </nav>
 
   <div id="tooltip" role="presentation"></div>
 
   <div class="modal-backdrop" id="keypadModal" hidden>
-    <div class="modal keypad-modal" role="dialog" aria-modal="true" aria-labelledby="keypadTitle">
+    <div class="modal washi" role="dialog" aria-modal="true" aria-labelledby="keypadTitle">
       <button class="modal-close" data-close type="button" aria-label="Close keypad">×</button>
+      <div class="modal-kanji" aria-hidden="true">鍵盤</div>
       <h2 id="keypadTitle">Door keypad</h2>
-      <p class="modal-sub">Four digits. The archive remembers them somewhere.</p>
-      <div id="keypadDisplay" aria-label="Entered code"><span></span><span></span><span></span><span></span></div>
+      <p class="modal-sub">Four digits. The scroll remembers them.</p>
+      <div id="keypadDisplay" aria-label="Entered digits">
+        <span></span><span></span><span></span><span></span>
+      </div>
       <div id="keypadGrid"></div>
-      <p class="modal-foot">Type with your keyboard, or tap the brass keys. Esc closes.</p>
+      <p class="modal-foot">Type with your keyboard, or tap the wooden keys. Esc closes.</p>
     </div>
   </div>
 
-  <div class="modal-backdrop" id="safeModal" hidden>
-    <div class="modal safe-modal" role="dialog" aria-modal="true" aria-labelledby="safeTitle">
-      <button class="modal-close" data-close type="button" aria-label="Close safe dial">×</button>
-      <h2 id="safeTitle">The archivist's safe</h2>
-      <p class="modal-sub">A three-number dial. Turn it, then press Set for each number.</p>
+  <div class="modal-backdrop" id="dialModal" hidden>
+    <div class="modal washi" role="dialog" aria-modal="true" aria-labelledby="dialTitle">
+      <button class="modal-close" data-close type="button" aria-label="Close tea cabinet">×</button>
+      <div class="modal-kanji" aria-hidden="true">茶箪笥</div>
+      <h2 id="dialTitle">The tea cabinet</h2>
+      <p class="modal-sub">A three-number dial, lacquered black. The bowls know the order.</p>
       <div id="dialWrap">
-        <svg id="dialSvg" viewBox="0 0 260 260" role="img" aria-label="Safe combination dial"></svg>
-        <div id="dialReadout"><span id="dialValue">0</span></div>
+        <div id="dialMarker" aria-hidden="true">▼</div>
+        <div id="dial" role="slider" aria-label="Cabinet dial" aria-valuemin="0" aria-valuemax="9" aria-valuenow="0" tabindex="0"></div>
+        <div id="dialCenter">0</div>
       </div>
-      <div id="safeSlots" aria-label="Combination entered"><span>–</span><span>–</span><span>–</span></div>
-      <div class="dial-controls">
-        <button id="dialLeft" type="button" aria-label="Turn dial left">◀ Turn</button>
-        <button id="dialSet" type="button">Set number</button>
-        <button id="dialRight" type="button" aria-label="Turn dial right">Turn ▶</button>
-        <button id="dialClear" type="button">Clear</button>
+      <div id="dialSlots"><span>–</span><span>–</span><span>–</span></div>
+      <div class="dial-buttons">
+        <button id="dialLeft" type="button">◀ Turn</button>
+        <button id="dialSet" type="button" class="primary">Set number</button>
+        <button id="dialRight" type="button">Turn ▶</button>
       </div>
+      <button id="dialClear" type="button" class="quiet">Clear</button>
       <p class="modal-foot">Drag the dial, use ← → arrow keys, Enter to set. Esc closes.</p>
     </div>
   </div>
 
-  <div id="titleOverlay">
-    <div class="title-card">
-      <p class="title-kicker">A MOONLIT ESCAPE ROOM</p>
-      <h1>The Night<br>Archivist</h1>
-      <p class="title-story">Midnight. The archive door has clicked shut behind you — keypad, electric bolt and deadbolt, three locks deep. The clues are hidden in plain sight: in the books, the watering rota, and the things a careful archivist leaves on a desk.</p>
-      <p class="title-story dim">Escape before dawn. The cat is no help at all.</p>
-      <button id="beginBtn" type="button">Begin the night →</button>
-      <p class="title-foot">Mouse or keyboard · Tab reaches every hotspot · Hints if you are stuck</p>
+  <section id="titleCard">
+    <div class="title-inner">
+      <p class="title-kicker">A woodblock escape room</p>
+      <h1>The Paper<br>Moon Teahouse</h1>
+      <p class="title-story">Midnight. The sliding door has clicked shut behind you — keypad, electric bolt and deadbolt, three locks deep. The clues are printed in plain sight: in the scroll, in the painted bowls, in the things a tea master leaves on a tray.</p>
+      <p class="title-aside">Escape before dawn. The bonsai is no help at all.</p>
+      <button id="beginBtn" type="button">Begin the night</button>
+      <p class="title-keys">Mouse or keyboard · Tab reaches every hotspot · Hints if you are stuck</p>
     </div>
-  </div>
+    <div class="title-vertical" aria-hidden="true">紙の月茶屋</div>
+  </section>
 
-  <div id="endingOverlay" hidden>
-    <div class="ending-card">
-      <p class="title-kicker dawn">DAWN, JUST IN TIME</p>
-      <h1>You escaped<br>the archive</h1>
-      <p class="title-story">First light spills over the shelves. Behind you, the cat finally opens one eye — unimpressed, as archivists' cats are.</p>
-      <div id="endingStats"></div>
+  <section id="endingCard" hidden>
+    <div class="title-inner">
+      <p class="title-kicker">Dawn, just in time</p>
+      <h1>You slipped<br>past the moon</h1>
+      <p class="title-story">First light spills over the garden stones. Behind you, the kettle sighs once — unimpressed, as teahouse kettles are.</p>
+      <div id="endingStats">
+        <div><strong id="statTime">00:00</strong><span>escape time</span></div>
+        <div><strong id="statHints">0</strong><span>hints used</span></div>
+        <div><strong id="statRating">Tea master</strong><span>rating</span></div>
+      </div>
       <button id="againBtn" type="button">Play again</button>
     </div>
-  </div>
+    <div class="title-vertical" aria-hidden="true">夜明け</div>
+  </section>
 </main>
 <script type="module" src="game.js"></script>
 </body>
